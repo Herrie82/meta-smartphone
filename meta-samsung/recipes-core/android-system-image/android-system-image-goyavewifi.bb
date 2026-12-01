@@ -7,14 +7,14 @@ require recipes-core/android-system-image/android-system-image-legacy-gsi.inc
 # inodes instead of 64. The vendor image below, made against 20261008-3, stays: a vendor image derived against
 # either GSI has the same contents (checked on the TouchPad).
 
-# The vendor image published with the GSI: goyavewifi-vendor-20261201.img in the halium-luneos-20261005 release,
-# the UNPACKDIR/vendor.img of a build of this recipe from the 20261201-1 device tarball below against GSI
-# 20261116-1. Against the previous goyavewifi-vendor-20261017.img (20261017-1 tarball) it differs only by the
-# 20261201-1 changes listed below (rebuilt binaries aside). Dated, so the older images in the release stay. The
-# settings below stay as the record of how it was made; see android-system-image-legacy-gsi.inc for how to make a
-# new one.
-HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261201.img"
-HALIUM_LEGACY_VENDOR_SHA256 = "c0953f68d6de991c4919dbd5a5b80b06a903f251139f540456bc27d316f54055"
+# The vendor image published with the GSI: goyavewifi-vendor-20261201-2.img in the halium-luneos-20261005 release,
+# the UNPACKDIR/vendor.img of a build of this recipe from the 20261201-2 device tarball below against GSI
+# 20261116-1. Against the previous goyavewifi-vendor-20261201.img (20261201-1 tarball) only gralloc.sc8830.so and
+# libdither.so differ, and the 25 libraries gralloc's libdither dependency brought along are gone (see below).
+# Dated, so the older images in the release stay. The settings below stay as the record of how it was made; see
+# android-system-image-legacy-gsi.inc for how to make a new one.
+HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261201-2.img"
+HALIUM_LEGACY_VENDOR_SHA256 = "d193c8eac0c348a81cd84c615106c56cc21100fefbb18677b50bc0f0bac6aba9"
 
 COMPATIBLE_MACHINE = "^goyavewifi$"
 
@@ -44,11 +44,17 @@ HALIUM_LEGACY_VNDK = "28"
 # service (android.hardware.camera.provider@2.4-service, hwbinder ICameraProvider legacy/0 in the manifest), which
 # no part of the image had, so media.camera found 0 cameras; an empty libskia.so, which camera.sc8830.so names in
 # DT_NEEDED without importing anything from it; and zz-luneos-sensors.rc, which redefines the sensors HAL service
-# ("override") with group input so it can open the accelerometer. Published in the halium-luneos-20261116 release
-# of webOS-ports/halium-images.
-GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261201-1-goyavewifi.tar.bz2"
+# ("override") with group input so it can open the accelerometer.
+#
+# 20261201-2, in hardware/sprd/gralloc/sc8830/Android.mk: gralloc no longer links libdither. That Android.mk's
+# later "LOCAL_CFLAGS :=" drops SPRD_DITHER_ENABLE, so no dither code is built and libdither was a DT_NEEDED with no
+# symbol used. libdither links libandroid_runtime, which (through the GSI's Android 16 libmeminfo and
+# packages/modules/Connectivity's bpf/BpfUtils.h) made every EGL client abort in a static initializer, because the
+# GSI has no /system/etc/init/netbpfload.rc: the compositor, WebAppMgr, maliit-server and sam's QML apps (round-45
+# report, 29 Nov 2026). Published in the halium-luneos-20261116 release of webOS-ports/halium-images.
+GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261201-2-goyavewifi.tar.bz2"
 HALIUM_LEGACY_DEVICE_URL = "${GOYAVEWIFI_DEVICE_TARBALL}"
-HALIUM_LEGACY_DEVICE_SHA256 = "473a49cc26290f4b600c3fe02d653e81e9feea788c5d0e98d62ffbca411601f3"
+HALIUM_LEGACY_DEVICE_SHA256 = "dbfaa87c27d508da72d0d751bcc8c6560752d5831868e60ca3c2165ed9d78f60"
 
 # The board scripts of the boot ramdisk, which move to /vendor/etc/init/hw. init.sc8830.usb.rc is left out on
 # purpose: the container's init must not write the USB gadget the host's adbd owns. The ueventd rules become
@@ -75,9 +81,10 @@ HALIUM_LEGACY_GSI_AUTODETECT = "0"
 # converter used to count it as provided, but the vendor's linker namespace does not hand it to this vendor. Same
 # finding as the SM-T520 and the A3 (2015) (and the TouchPad): a private copy from the old image is needed.
 # (halium-legacy-vendor revision 32 pulls libft2.so by itself when something in the vendor needs it; nothing to set.)
+# Since the 20261201-2 tarball, gralloc no longer links libdither, and none of this chain is in the vendor image.
 
-# The framework copies the vendor brings along (libgui, libmedia, libmediautils, libsensor, libandroid_runtime)
+# The framework copies the vendor brings along (libgui, libmedia, libmediautils, libsensor)
 # want the permission, AppOps and process-info helpers of the full libbinder that the VNDK 28 snapshot leaves out
 # (PermissionCache, AppOpsManager, IPermissionController, IProcessInfoService, IBatteryStats: undefined in every
 # library of vendor, VNDK 28 and bionic). halium-legacy-shim provides them, as for the two siblings.
-HALIUM_LEGACY_SHIM_TARGETS = "libgui.so libmedia.so libmediautils.so libsensor.so libandroid_runtime.so libnativeloader.so libgraphicsenv.so libC.so libmemunreachable.so libpdx_default_transport.so"
+HALIUM_LEGACY_SHIM_TARGETS = "libgui.so libmedia.so libmediautils.so libsensor.so libC.so libmemunreachable.so libpdx_default_transport.so"
