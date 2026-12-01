@@ -788,6 +788,13 @@ process_bind_mounts() {
             rm -rf $datadir/userdata/.cryptofs
         fi
         mkdir -p $datadir/userdata/.cryptofs
+        # with what the image put there: it is bind-mounted over the rootfs's
+        # /media/cryptofs below, which hides that. Without it Preware had no
+        # feeds - org.webosports.service.ipkg writes its opkg feed configs into
+        # /media/cryptofs/apps/etc/opkg at image build time, and getConfigs
+        # returned [] (SM-T113 round-45 report, 29 Nov 2026).
+        cp -a ${rootmnt}/media/cryptofs/. $datadir/userdata/.cryptofs/ ||
+            tell_kmsg "WARNING: could not copy the image's /media/cryptofs to userdata"
 
         # We're done with our first boot actions
         touch $datadir/.firstboot_done
