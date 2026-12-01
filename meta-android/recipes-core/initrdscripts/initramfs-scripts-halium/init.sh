@@ -788,6 +788,7 @@ process_bind_mounts() {
             rm -rf $datadir/userdata/.cryptofs
         fi
         mkdir -p $datadir/userdata/.cryptofs
+        # Seed it, as /var, /home and /media/internal are above,
         # with what the image put there: it is bind-mounted over the rootfs's
         # /media/cryptofs below, which hides that. Without it Preware had no
         # feeds - org.webosports.service.ipkg writes its opkg feed configs into
