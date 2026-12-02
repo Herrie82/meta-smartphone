@@ -11,10 +11,10 @@
 . /halium-boot.sh
 
 # This sets up the USB with whatever USB_FUNCTIONS are set to via configfs.
-# "rndis" and "ecm" are both attempted and either may be absent from the
-# kernel: stock GKI (bluejay/panther) ships CONFIG_USB_CONFIGFS_ECM=y but no
-# RNDIS, MTK vendor kernels (mindphone) the reverse. Whichever function the
-# kernel supports is the one the debug network comes up on.
+# Stock GKI (bluejay/panther) ships CONFIG_USB_CONFIGFS_ECM=y but no RNDIS,
+# MTK vendor kernels (mindphone) the reverse. "rndis" falls back to ECM when the
+# kernel has no RNDIS, and adb is added whenever adbd-initramfs is present, so
+# the default reaches both kinds of kernel without a per-machine setting.
 # Keep this MINIMAL. Measured on the MP01: with "adb rndis ecm acm" the
 # controller registers and then disappears - /sys/class/udc holds musb-hdrc
 # before usb_setup_configfs() and nothing after it, so the bind fails with
@@ -62,7 +62,14 @@ usb_setup_configfs() {
         # at best useless and at worst fatal - see the USB_FUNCTIONS comment.
         [ -d /sys/module/rndis_bam ] && mkdir $GADGET_DIR/g1/functions/rndis_bam.rndis 2>/dev/null
     fi
-    echo $USB_FUNCTIONS | grep -q "ecm" && mkdir $GADGET_DIR/g1/functions/ecm.usb0 2>/dev/null
+    # No RNDIS in this kernel (stock GKI: panther, bluejay, every init_boot
+    # device): the debug network has to be ECM, or there is none at all and
+    # telnet never comes up. Until this, each such machine had to put "ecm" in
+    # its own USB_FUNCTIONS (lagos did; panther and bluejay never did).
+    if echo $USB_FUNCTIONS | grep -q "ecm" || \
+       { echo $USB_FUNCTIONS | grep -q "rndis" && [ ! -d $GADGET_DIR/g1/functions/rndis.usb0 ]; }; then
+        mkdir $GADGET_DIR/g1/functions/ecm.usb0 2>/dev/null
+    fi
     # acm gives a USB serial console on the host (/dev/ttyACM0) with no
     # networking at all; present in stock GKI and the MTK 4.14 kernel
     echo $USB_FUNCTIONS | grep -q "acm" && mkdir $GADGET_DIR/g1/functions/acm.usb0 2>/dev/null
@@ -74,7 +81,12 @@ usb_setup_configfs() {
         fi
     done
     echo $USB_FUNCTIONS | grep -q "mass_storage" && mkdir $GADGET_DIR/g1/functions/storage.0
-    echo $USB_FUNCTIONS | grep -q "adb" && mkdir $GADGET_DIR/g1/functions/ffs.adb
+    # adb whenever this initramfs has an adbd for it: adbd-initramfs is only
+    # built in where it fits (ANDROID_INITRAMFS_DEBUG_ADBD), and without the
+    # ffs.adb function it starts but no host can ever reach it.
+    if echo $USB_FUNCTIONS | grep -q "adb" || [ -x /usr/bin/adbd-initramfs ]; then
+        mkdir $GADGET_DIR/g1/functions/ffs.adb
+    fi
 
     mkdir $GADGET_DIR/g1/configs/c.1
     mkdir $GADGET_DIR/g1/configs/c.1/strings/0x409
@@ -85,7 +97,7 @@ usb_setup_configfs() {
     [ -d $GADGET_DIR/g1/functions/ecm.usb0 ] && ln -s $GADGET_DIR/g1/functions/ecm.usb0 $GADGET_DIR/g1/configs/c.1
     [ -d $GADGET_DIR/g1/functions/acm.usb0 ] && ln -s $GADGET_DIR/g1/functions/acm.usb0 $GADGET_DIR/g1/configs/c.1
     echo $USB_FUNCTIONS | grep -q "mass_storage" && ln -s $GADGET_DIR/g1/functions/storage.0 $GADGET_DIR/g1/configs/c.1
-    echo $USB_FUNCTIONS | grep -q "adb" && ln -s $GADGET_DIR/g1/functions/ffs.adb $GADGET_DIR/g1/configs/c.1
+    [ -d $GADGET_DIR/g1/functions/ffs.adb ] && ln -s $GADGET_DIR/g1/functions/ffs.adb $GADGET_DIR/g1/configs/c.1
 }
 
 # Bring up telnet on the USB gadget network so the debug shell is reachable
