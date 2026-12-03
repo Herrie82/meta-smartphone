@@ -314,10 +314,31 @@ load_usb_prereq_modules() {
     # Still nothing: the controller driver cannot *probe* until its clocks,
     # pinctrl and phy exist, and on MediaTek those are all vendor modules too
     # (clk-mt6789, pinctrl-mt6789, phy-mtk-tphy ...). Rather than hardcode that
-    # chain - guessing it wrong has cost this port several hours - walk the
-    # vendor's own modules.load, which is already correctly ordered, and stop at
-    # the first module that produces a UDC.
+    # chain - guessing it wrong has cost this port several hours - load the
+    # vendor's own module set, and stop at the first module that produces a UDC.
     [ -f /lib/modules/modules.load ] || return 1
+
+    # With a modules.dep (every GKI device), load them the way
+    # load_kernel_modules() does: in dependency order, with the module.param=
+    # options from the cmdline, and with our own builds staged over the
+    # vendor's. The raw walk below does none of that, and on Tensor it is fatal:
+    # ufs-pixel-fips140.ko comes before the USB controller in modules.load
+    # (panther: line 98, dwc3-exynos-usb line 100), loads without its
+    # fips_*_lba options, and its FMP self-test panics the kernel. So every boot
+    # that went through panic() - enable_adb with the debug shell, or any real
+    # failure - reset there before the gadget existed (seen in bluejay's ramoops,
+    # and the panther debug kit of 2 Dec 2026 looped the same way).
+    # Loading the whole set again afterwards is harmless: insmod refuses what is
+    # already in, and the second pass ends at once.
+    if [ -f /lib/modules/modules.dep ]; then
+        tell_kmsg "initrd: no UDC yet, loading the modules in dependency order"
+        load_kernel_modules
+        have_real_udc && { tell_kmsg "initrd: UDC after loading the modules"; return 0; }
+        tell_kmsg "initrd: modules loaded, still no UDC"
+        return 1
+    fi
+
+    # No modules.dep to resolve with: walk modules.load as it is.
     tell_kmsg "initrd: no UDC yet, walking modules.load for one"
     n=0
     while read -r m; do
