@@ -509,19 +509,40 @@ if [ -z "$keep_net" ]; then
         done
     fi
 fi
-if [ -w "$lxc_config" ]; then
+# The rootfs is read-only now, and with it the config: edit a copy in /run and
+# bind it over the original, as for the LLNDK lists above. A config made
+# writable again still takes the edit in place.
+set_lxc_keep() {
+    if [ -w "$lxc_config" ]; then
+        sed -i "s/^lxc\.namespace\.keep *=.*/lxc.namespace.keep = $1/" "$lxc_config"
+        return
+    fi
+    mkdir -p /run/luneos-lxc-android &&
+        cp "$lxc_config" /run/luneos-lxc-android/config &&
+        sed -i "s/^lxc\.namespace\.keep *=.*/lxc.namespace.keep = $1/" /run/luneos-lxc-android/config &&
+        mount --bind /run/luneos-lxc-android/config "$lxc_config"
+}
+if [ -r "$lxc_config" ]; then
     keep_line=$(sed -n 's/^lxc\.namespace\.keep *= *//p' "$lxc_config" | head -n 1)
     case " $keep_line " in
         *" net "*) has_net=1 ;;
         *) has_net=0 ;;
     esac
     if [ "$keep_net" = 1 ] && [ "$has_net" = 0 ]; then
-        sed -i "s/^lxc\.namespace\.keep *=.*/lxc.namespace.keep = $keep_line net/" "$lxc_config"
-        log "$keep_net_why: the container keeps the host network namespace"
+        if set_lxc_keep "$keep_line net"; then
+            log "$keep_net_why: the container keeps the host network namespace"
+        else
+            log "WARNING: $keep_net_why, but $lxc_config could not be changed: the container gets its own network namespace"
+        fi
     elif [ "$keep_net" = 0 ] && [ "$has_net" = 1 ] && [ -n "${LUNEOS_LXC_KEEP_NET:-}" ]; then
-        sed -i "s/^lxc\.namespace\.keep *=.*/lxc.namespace.keep = $(echo " $keep_line " | sed 's/ net / /; s/^ *//; s/ *$//')/" "$lxc_config"
-        log "LUNEOS_LXC_KEEP_NET=0: the container gets its own network namespace"
+        if set_lxc_keep "$(echo " $keep_line " | sed 's/ net / /; s/^ *//; s/ *$//')"; then
+            log "LUNEOS_LXC_KEEP_NET=0: the container gets its own network namespace"
+        else
+            log "WARNING: LUNEOS_LXC_KEEP_NET=0, but $lxc_config could not be changed"
+        fi
     fi
+else
+    log "WARNING: no $lxc_config to set the container's network namespace in"
 fi
 
 # --- persist ----------------------------------------------------------------
