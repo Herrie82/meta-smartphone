@@ -70,11 +70,21 @@ usb_setup_configfs() {
        { echo $USB_FUNCTIONS | grep -q "rndis" && [ ! -d $GADGET_DIR/g1/functions/rndis.usb0 ]; }; then
         mkdir $GADGET_DIR/g1/functions/ecm.usb0 2>/dev/null
     fi
+    # Neither RNDIS nor ECM (sunfish's msm-4.14 offers only NCM among the
+    # network functions): NCM, or again there is no debug network at all and
+    # the shell is reachable over adb only. Linux, macOS and Windows 10+ all
+    # drive it without extra drivers.
+    if echo $USB_FUNCTIONS | grep -q "ncm" || \
+       { echo $USB_FUNCTIONS | grep -qE "rndis|ecm" && \
+         [ ! -d $GADGET_DIR/g1/functions/rndis.usb0 ] && \
+         [ ! -d $GADGET_DIR/g1/functions/ecm.usb0 ]; }; then
+        mkdir $GADGET_DIR/g1/functions/ncm.usb0 2>/dev/null
+    fi
     # acm gives a USB serial console on the host (/dev/ttyACM0) with no
     # networking at all; present in stock GKI and the MTK 4.14 kernel
     echo $USB_FUNCTIONS | grep -q "acm" && mkdir $GADGET_DIR/g1/functions/acm.usb0 2>/dev/null
     # fixed MACs for the network functions (see DEBUG_MAC_* above)
-    for f in rndis.usb0 ecm.usb0; do
+    for f in rndis.usb0 ecm.usb0 ncm.usb0; do
         if [ -d $GADGET_DIR/g1/functions/$f ]; then
             write $GADGET_DIR/g1/functions/$f/host_addr "$DEBUG_MAC_HOST" 2>/dev/null
             write $GADGET_DIR/g1/functions/$f/dev_addr  "$DEBUG_MAC_DEV"  2>/dev/null
@@ -95,6 +105,7 @@ usb_setup_configfs() {
     [ -d $GADGET_DIR/g1/functions/rndis.usb0 ] && ln -s $GADGET_DIR/g1/functions/rndis.usb0 $GADGET_DIR/g1/configs/c.1
     [ -d $GADGET_DIR/g1/functions/rndis_bam.rndis ] && ln -s $GADGET_DIR/g1/functions/rndis_bam.rndis $GADGET_DIR/g1/configs/c.1
     [ -d $GADGET_DIR/g1/functions/ecm.usb0 ] && ln -s $GADGET_DIR/g1/functions/ecm.usb0 $GADGET_DIR/g1/configs/c.1
+    [ -d $GADGET_DIR/g1/functions/ncm.usb0 ] && ln -s $GADGET_DIR/g1/functions/ncm.usb0 $GADGET_DIR/g1/configs/c.1
     [ -d $GADGET_DIR/g1/functions/acm.usb0 ] && ln -s $GADGET_DIR/g1/functions/acm.usb0 $GADGET_DIR/g1/configs/c.1
     echo $USB_FUNCTIONS | grep -q "mass_storage" && ln -s $GADGET_DIR/g1/functions/storage.0 $GADGET_DIR/g1/configs/c.1
     [ -d $GADGET_DIR/g1/functions/ffs.adb ] && ln -s $GADGET_DIR/g1/functions/ffs.adb $GADGET_DIR/g1/configs/c.1
@@ -107,7 +118,7 @@ usb_setup_configfs() {
 # here (telnetd, udhcpd, ip) are busybox applets already in the initramfs.
 start_debug_network() {
     ifname=""
-    for f in $GADGET_DIR/g1/functions/rndis.usb0 $GADGET_DIR/g1/functions/ecm.usb0; do
+    for f in $GADGET_DIR/g1/functions/rndis.usb0 $GADGET_DIR/g1/functions/ecm.usb0 $GADGET_DIR/g1/functions/ncm.usb0; do
         [ -f "$f/ifname" ] && ifname=$(cat "$f/ifname") && [ -n "$ifname" ] && break
         ifname=""
     done
