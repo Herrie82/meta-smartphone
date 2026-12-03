@@ -1077,7 +1077,8 @@ load_vendor_dlkm_modules
 link_cgroup_descriptions() {
     for _f in cgroups.json task_profiles.json; do
         [ -e "$ANDROID_ROOT/system/etc/$_f" ] || continue
-        [ -e "/etc/$_f" ] && continue
+        # Shipped by android-system now; only an older rootfs lacks them.
+        { [ -e "/etc/$_f" ] || [ -L "/etc/$_f" ]; } && continue
         ln -sf "$ANDROID_ROOT/system/etc/$_f" "/etc/$_f" 2>/dev/null &&
             log "linked /etc/$_f -> $ANDROID_ROOT/system/etc/$_f"
     done

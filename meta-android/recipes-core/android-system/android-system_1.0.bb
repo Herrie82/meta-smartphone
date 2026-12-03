@@ -262,10 +262,18 @@ do_install() {
     ln -sf ${systemd_system_unitdir}/mnt.mount \
         ${D}${sysconfdir}/systemd/system/local-fs.target.wants/mnt.mount
 
-    # Mount points mount-android.sh mounts onto. They were made at the first
-    # boot by mkdir, which a read-only rootfs refuses, and without /vendor_dlkm
-    # the vendor's modules do not load.
-    install -d ${D}/apex ${D}/odm ${D}/vendor_dlkm
+    # Mount points mount-android.sh and the initramfs mount onto. They were
+    # made at the first boot by mkdir, which a read-only rootfs refuses, and
+    # without /vendor_dlkm the vendor's modules do not load.
+    install -d ${D}/android ${D}/userdata ${D}/apex ${D}/odm ${D}/vendor_dlkm
+
+    # The host's libprocessgroup (every hybris client) reads these from /etc;
+    # see link_cgroup_descriptions in mount-android.sh, which made the links at
+    # the first boot. An Android too old to ship them leaves them dangling,
+    # which reads the same as missing.
+    for f in cgroups.json task_profiles.json; do
+        ln -sf /android/system/etc/$f ${D}${sysconfdir}/$f
+    done
 
     # Compatibility symlinks for the Android filesystem layout.
     #
@@ -289,7 +297,8 @@ do_install() {
         ${D}${sysconfdir}/systemd/system/basic.target.requires/android-system.service
 }
 
-FILES:${PN} += "/cache /data /factory /firmware /persist /system /vendor /apex /odm /vendor_dlkm"
+FILES:${PN} += "/cache /data /factory /firmware /persist /system /vendor /android /userdata /apex /odm /vendor_dlkm"
+FILES:${PN} += "${sysconfdir}/cgroups.json ${sysconfdir}/task_profiles.json"
 
 # The stubs are shebanged "#!/system/bin/sh": they are bind-mounted over Android
 # service binaries and only ever run inside the container's mount namespace,
