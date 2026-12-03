@@ -1067,6 +1067,54 @@ for _p in vendor_dlkm odm; do
     fi
 done
 
+# --- known binary fixes to vendor_dlkm modules ------------------------------
+# Each tied to one exact vendor build by sha256: a patched copy is made in
+# /run, used only if it comes out as the expected sha256, and bound over the
+# vendor's file. The container sees the bind because lxc-config shares
+# /vendor_dlkm with rbind. Any other build is left alone.
+#
+# mali_kbase (Pixel 6a, bluejay): gpu_dvfs_kctx_init() looks the caller up by
+# its tgid with find_get_pid() + get_pid_task() and uses the task without a
+# NULL check. Inside the container's PID namespace the lookup fails, so the
+# first GPU context oopses the kernel (gpu_dvfs_kctx_init+0x50 on Android 16):
+# no display, a reset every ~32 s. The fix loads PID 1, the container's init,
+# instead of the tgid: ldr w0,[x9] (A16) / ldr w0,[x8] (A12) -> mov w0,#1, at
+# gpu_dvfs_kctx_init+0x34 in both builds. Found and first fixed on Android 16
+# by the bluejay port (achunt2143); the Android 12 site by the A12 tester.
+#   bp4a.251205.006 (Android 16): .text 0x72c50, file offset 0x9cae4
+#   SD2A.220601.002.B1 (Android 12): .text 0x60f10, file offset 0x61f10. The
+#     initramfs already loads a patched copy from vendor_boot; this covers
+#     the identical file in vendor_dlkm.
+#
+# Fields: file, sha256 before, file offset, 4 bytes (octal), sha256 after.
+VENDOR_DLKM_PATCHES="
+mali_kbase.ko 57bd8597509063c4c949f765a91f798b837840bd1db3e51cc7048e8ce1fe947f 641764 \040\000\200\122 32c1bf5cf14c3884692aff9f65d5b81fc175c008a9740e63cc59e3bb31516a6e
+mali_kbase.ko e7197872d06a1d0ddcf155ecca0704977f1ea6db73f76c76444e865005b338c1 401168 \040\000\200\122 a82e769772fe09a27448677633f490e0264201381bdcc71754d678477859db7e
+"
+patch_vendor_dlkm_modules() {
+    _pd=/vendor_dlkm/lib/modules
+    [ -d "$_pd" ] || return 0
+    echo "$VENDOR_DLKM_PATCHES" | while read -r _pf _pbefore _poff _pbytes _pafter; do
+        [ -n "$_pf" ] && [ -f "$_pd/$_pf" ] || continue
+        # Already bound over by an earlier start of this service: then the
+        # file reads as the patched build and nothing matches here.
+        [ "$(sha256sum "$_pd/$_pf" | cut -d' ' -f1)" = "$_pbefore" ] || continue
+        _pcopy=/run/luneos-vendor_dlkm/$_pf
+        mkdir -p /run/luneos-vendor_dlkm
+        # shellcheck disable=SC2059 # the field is the octal escapes to write
+        cp "$_pd/$_pf" "$_pcopy" &&
+            printf "$_pbytes" | dd of="$_pcopy" bs=1 seek="$_poff" conv=notrunc 2>/dev/null
+        if [ "$(sha256sum "$_pcopy" 2>/dev/null | cut -d' ' -f1)" = "$_pafter" ] &&
+           mount --bind "$_pcopy" "$_pd/$_pf"; then
+            log "vendor_dlkm: patched $_pf bound over the vendor's (see VENDOR_DLKM_PATCHES)"
+        else
+            rm -f "$_pcopy"
+            log "WARNING: vendor_dlkm: patching $_pf failed, the vendor's copy stays"
+        fi
+    done
+}
+patch_vendor_dlkm_modules
+
 load_vendor_dlkm_modules
 
 # Point libprocessgroup at the container's cgroup descriptions.
