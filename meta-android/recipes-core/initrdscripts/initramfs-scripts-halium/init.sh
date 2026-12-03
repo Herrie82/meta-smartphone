@@ -663,13 +663,17 @@ panic() {
     # With no console attached the shell above reads EOF and returns at once.
     # Halium's callers then carry on, init eventually exits, the kernel panics
     # and the device reboots - a loop that throws away the gadget and keeps
-    # overwriting the records just written. When the boot is being recorded,
-    # stay up instead: adb/telnet remain reachable and the failure dump stays
-    # the last thing written.
-    if grep -q initrd_log_fail /proc/cmdline 2>/dev/null; then
-        tell_kmsg "initrd: holding after failure (initrd_log_fail)"
-        while :; do sleep 3600; done
-    fi
+    # overwriting the records just written. Stay up instead, so adb/telnet
+    # remain reachable (and, with initrd_log_fail, the failure dump stays the
+    # last thing written). Only debug-shell builds get here; every caller is a
+    # boot that cannot go on, or enable_adb asking to stop in the initramfs.
+    #
+    # This used to hold only with initrd_log_fail on the cmdline, and that is
+    # no answer on init_boot devices: the failure dump goes to init_boot_a,
+    # which on a Pixel 7 is the live init_boot. Without it, the "always stop"
+    # debug images let the boot carry on (seen on bluejay, December 2026).
+    tell_kmsg "initrd: holding in the debug shell"
+    while :; do sleep 3600; done
 }
 
 mount_kernel_modules() {
