@@ -21,3 +21,8 @@ do_install:append:sargo() {
 }
 
 FILES:${PN}:append:sargo = " ${CAMERA_DROID_HEAL_CONF}"
+
+# gst-droid is shared by the machines of a tune; this file makes sargo's
+# package different, so sargo's gets its own architecture rather than
+# clashing with theirs in a feed.
+PACKAGE_ARCH:sargo = "${MACHINE_ARCH}"
