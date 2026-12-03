@@ -267,6 +267,13 @@ do_install() {
     # without /vendor_dlkm the vendor's modules do not load.
     install -d ${D}/android ${D}/userdata ${D}/apex ${D}/odm ${D}/vendor_dlkm
 
+    # What the Halium initramfs mounts its kernel modules overlay on
+    # (mount_kernel_modules). A rootfs without packaged kernel modules - the
+    # generic halium-arm64 one - has no /usr/lib/modules otherwise, and the
+    # initramfs then falls back to copying into the rootfs, which a read-only
+    # rootfs refuses (seen on q25: "cannot create /rfs/lib/modules/<kver>").
+    install -d ${D}${nonarch_base_libdir}/modules
+
     # The host's libprocessgroup (every hybris client) reads these from /etc;
     # see link_cgroup_descriptions in mount-android.sh, which made the links at
     # the first boot. An Android too old to ship them leaves them dangling,
@@ -297,7 +304,7 @@ do_install() {
         ${D}${sysconfdir}/systemd/system/basic.target.requires/android-system.service
 }
 
-FILES:${PN} += "/cache /data /factory /firmware /persist /system /vendor /android /userdata /apex /odm /vendor_dlkm"
+FILES:${PN} += "/cache /data /factory /firmware /persist /system /vendor /android /userdata /apex /odm /vendor_dlkm ${nonarch_base_libdir}/modules"
 FILES:${PN} += "${sysconfdir}/cgroups.json ${sysconfdir}/task_profiles.json"
 
 # The stubs are shebanged "#!/system/bin/sh": they are bind-mounted over Android
