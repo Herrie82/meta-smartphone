@@ -1,0 +1,1592 @@
+From 368e222be5b9db654d0f2c46b31d5c3cd95a3ade Mon Sep 17 00:00:00 2001
+From: Mishael Stephenson <Starkka15@gmail.com>
+Date: Tue, 1 Dec 2026 20:08:20 -0500
+Subject: [PATCH 17/18] net: ipa2-lite: install the modem's uplink filter rules
+
+Port of the uplink filter handling of the msm-3.10 IPA v2 driver (QMI INSTALL_FILTER_RULE and FILTER_INSTALLED_NOTIF). Copyright (c) 2012-2016, The Linux Foundation.
+
+Upstream-Status: Pending
+Signed-off-by: Mishael Stephenson <Starkka15@gmail.com>
+---
+ drivers/net/ipa2-lite/Makefile      |    2 +-
+ drivers/net/ipa2-lite/ipa-flt-qmi.h | 1075 +++++++++++++++++++++++++++
+ drivers/net/ipa2-lite/ipa-flt.c     |  200 +++++
+ drivers/net/ipa2-lite/ipa-qmi.c     |  105 ++-
+ drivers/net/ipa2-lite/ipa.c         |   76 ++
+ drivers/net/ipa2-lite/ipa.h         |    9 +
+ 6 files changed, 1464 insertions(+), 3 deletions(-)
+ create mode 100644 drivers/net/ipa2-lite/ipa-flt-qmi.h
+ create mode 100644 drivers/net/ipa2-lite/ipa-flt.c
+
+diff --git a/drivers/net/ipa2-lite/Makefile b/drivers/net/ipa2-lite/Makefile
+index 63a01e49e..2f7cfd487 100644
+--- a/drivers/net/ipa2-lite/Makefile
++++ b/drivers/net/ipa2-lite/Makefile
+@@ -1,3 +1,3 @@
+ obj-$(CONFIG_QCOM_IPA2_LITE) +=	ipa2-lite.o
+ 
+-ipa2-lite-y	:= ipa.o ipa-qmi.o
++ipa2-lite-y	:= ipa.o ipa-qmi.o ipa-flt.o
+diff --git a/drivers/net/ipa2-lite/ipa-flt-qmi.h b/drivers/net/ipa2-lite/ipa-flt-qmi.h
+new file mode 100644
+index 000000000..537e7fda6
+--- /dev/null
++++ b/drivers/net/ipa2-lite/ipa-flt-qmi.h
+@@ -0,0 +1,1075 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * IPA QMI messages for uplink filter rules installed by the modem: the type definitions and element tables
++ * of the msm-3.10 ipa_qmi_service_v01 sources, converted to the mainline QMI helpers by gen.py.
++ *
++ * Copyright (c) 2013-2015, The Linux Foundation. All rights reserved.
++ */
++#ifndef IPA_FLT_QMI_H
++#define IPA_FLT_QMI_H
++
++#include <linux/soc/qcom/qmi.h>
++#include <linux/stddef.h>
++#include <linux/types.h>
++
++#define QMI_IPA_IPFLTR_NUM_IHL_RANGE_16_EQNS_V01 2
++#define QMI_IPA_IPFLTR_NUM_MEQ_32_EQNS_V01 2
++#define QMI_IPA_IPFLTR_NUM_IHL_MEQ_32_EQNS_V01 2
++#define QMI_IPA_IPFLTR_NUM_MEQ_128_EQNS_V01 2
++#define QMI_IPA_MAX_FILTERS_V01 64
++
++struct ipa_ipfltr_range_eq_16_type_v01 {
++	u8 offset;
++	u16 range_low;
++	u16 range_high;
++};
++
++struct ipa_ipfltr_mask_eq_32_type_v01 {
++	u8 offset;
++	u32 mask;
++	u32 value;
++};
++
++struct ipa_ipfltr_eq_16_type_v01 {
++	u8 offset;
++	u16 value;
++};
++
++struct ipa_ipfltr_eq_32_type_v01 {
++	u8 offset;
++	u32 value;
++};
++
++struct ipa_ipfltr_mask_eq_128_type_v01 {
++	u8 offset;
++	u8 mask[16];
++	u8 value[16];
++};
++
++struct ipa_filter_rule_type_v01 {
++	u16 rule_eq_bitmap;
++	u8 tos_eq_present;
++	u8 tos_eq;
++	u8 protocol_eq_present;
++	u8 protocol_eq;
++	u8 num_ihl_offset_range_16;
++	struct ipa_ipfltr_range_eq_16_type_v01 ihl_offset_range_16[QMI_IPA_IPFLTR_NUM_IHL_RANGE_16_EQNS_V01];
++	u8 num_offset_meq_32;
++	struct ipa_ipfltr_mask_eq_32_type_v01 offset_meq_32[QMI_IPA_IPFLTR_NUM_MEQ_32_EQNS_V01];
++	u8 tc_eq_present;
++	u8 tc_eq;
++	u8 flow_eq_present;
++	u32 flow_eq;
++	u8 ihl_offset_eq_16_present;
++	struct ipa_ipfltr_eq_16_type_v01 ihl_offset_eq_16;
++	u8 ihl_offset_eq_32_present;
++	struct ipa_ipfltr_eq_32_type_v01 ihl_offset_eq_32;
++	u8 num_ihl_offset_meq_32;
++	struct ipa_ipfltr_mask_eq_32_type_v01 ihl_offset_meq_32[QMI_IPA_IPFLTR_NUM_IHL_MEQ_32_EQNS_V01];
++	u8 num_offset_meq_128;
++	struct ipa_ipfltr_mask_eq_128_type_v01 offset_meq_128[QMI_IPA_IPFLTR_NUM_MEQ_128_EQNS_V01];
++	u8 metadata_meq32_present;
++	struct ipa_ipfltr_mask_eq_32_type_v01 metadata_meq32;
++	u8 ipv4_frag_eq_present;
++};
++
++struct ipa_filter_spec_type_v01 {
++	u32 filter_spec_identifier;
++	u32 ip_type;
++	struct ipa_filter_rule_type_v01 filter_rule;
++	u32 filter_action;
++	u8 is_routing_table_index_valid;
++	u32 route_table_index;
++	u8 is_mux_id_valid;
++	u32 mux_id;
++};
++
++struct ipa_install_fltr_rule_req_msg_v01 {
++	u8 filter_spec_list_valid;
++	u32 filter_spec_list_len;
++	struct ipa_filter_spec_type_v01 filter_spec_list[QMI_IPA_MAX_FILTERS_V01];
++	u8 source_pipe_index_valid;
++	u32 source_pipe_index;
++	u8 num_ipv4_filters_valid;
++	u32 num_ipv4_filters;
++	u8 num_ipv6_filters_valid;
++	u32 num_ipv6_filters;
++	u8 xlat_filter_indices_list_valid;
++	u32 xlat_filter_indices_list_len;
++	u32 xlat_filter_indices_list[QMI_IPA_MAX_FILTERS_V01];
++};
++
++struct ipa_filter_rule_identifier_to_handle_map_v01 {
++	u32 filter_spec_identifier;
++	u32 filter_handle;
++};
++
++struct ipa_install_fltr_rule_resp_msg_v01 {
++	struct qmi_response_type_v01 resp;
++	u8 filter_handle_list_valid;
++	u32 filter_handle_list_len;
++	struct ipa_filter_rule_identifier_to_handle_map_v01 filter_handle_list[QMI_IPA_MAX_FILTERS_V01];
++};
++
++struct ipa_filter_handle_to_index_map_v01 {
++	u32 filter_handle;
++	u32 filter_index;
++};
++
++struct ipa_fltr_installed_notif_req_msg_v01 {
++	u32 source_pipe_index;
++	u32 install_status;
++	u32 filter_index_list_len;
++	struct ipa_filter_handle_to_index_map_v01 filter_index_list[QMI_IPA_MAX_FILTERS_V01];
++	u8 embedded_pipe_index_valid;
++	u32 embedded_pipe_index;
++	u8 retain_header_valid;
++	u8 retain_header;
++	u8 embedded_call_mux_id_valid;
++	u32 embedded_call_mux_id;
++	u8 num_ipv4_filters_valid;
++	u32 num_ipv4_filters;
++	u8 num_ipv6_filters_valid;
++	u32 num_ipv6_filters;
++	u8 start_ipv4_filter_idx_valid;
++	u32 start_ipv4_filter_idx;
++	u8 start_ipv6_filter_idx_valid;
++	u32 start_ipv6_filter_idx;
++};
++
++struct ipa_fltr_installed_notif_resp_msg_v01 {
++	struct qmi_response_type_v01 resp;
++};
++
++static const struct qmi_elem_info ipa_ipfltr_range_eq_16_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_range_eq_16_type_v01,
++			offset),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_2_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u16),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_range_eq_16_type_v01,
++			range_low),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_2_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u16),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_range_eq_16_type_v01,
++			range_high),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_ipfltr_mask_eq_32_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++				struct ipa_ipfltr_mask_eq_32_type_v01,
++				offset),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++				struct ipa_ipfltr_mask_eq_32_type_v01,
++				mask),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_mask_eq_32_type_v01,
++			value),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_ipfltr_eq_16_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_eq_16_type_v01,
++			offset),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_2_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u16),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_ipfltr_eq_16_type_v01,
++					value),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_ipfltr_eq_32_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_ipfltr_eq_32_type_v01,
++					offset),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_ipfltr_eq_32_type_v01,
++					value),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_ipfltr_mask_eq_128_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_mask_eq_128_type_v01,
++			offset),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 16,
++		.elem_size	= sizeof(u8),
++		.array_type	= STATIC_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_mask_eq_128_type_v01,
++			mask),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 16,
++		.elem_size	= sizeof(u8),
++		.array_type	= STATIC_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_ipfltr_mask_eq_128_type_v01,
++			value),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_filter_rule_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_2_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u16),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_rule_type_v01,
++			rule_eq_bitmap),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_rule_type_v01,
++			tos_eq_present),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					tos_eq),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					protocol_eq_present),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					protocol_eq),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					num_ihl_offset_range_16),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= QMI_IPA_IPFLTR_NUM_IHL_RANGE_16_EQNS_V01,
++		.elem_size	= sizeof(
++			struct ipa_ipfltr_range_eq_16_type_v01),
++		.array_type	= STATIC_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ihl_offset_range_16),
++		.ei_array	= ipa_ipfltr_range_eq_16_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					num_offset_meq_32),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= QMI_IPA_IPFLTR_NUM_MEQ_32_EQNS_V01,
++		.elem_size	= sizeof(struct ipa_ipfltr_mask_eq_32_type_v01),
++		.array_type	= STATIC_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					offset_meq_32),
++		.ei_array	= ipa_ipfltr_mask_eq_32_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					tc_eq_present),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					tc_eq),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					flow_eq_present),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					flow_eq),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ihl_offset_eq_16_present),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct ipa_ipfltr_eq_16_type_v01),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ihl_offset_eq_16),
++		.ei_array	= ipa_ipfltr_eq_16_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ihl_offset_eq_32_present),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct ipa_ipfltr_eq_32_type_v01),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ihl_offset_eq_32),
++		.ei_array	= ipa_ipfltr_eq_32_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					num_ihl_offset_meq_32),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= QMI_IPA_IPFLTR_NUM_IHL_MEQ_32_EQNS_V01,
++		.elem_size	= sizeof(struct ipa_ipfltr_mask_eq_32_type_v01),
++		.array_type	= STATIC_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ihl_offset_meq_32),
++		.ei_array	= ipa_ipfltr_mask_eq_32_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					num_offset_meq_128),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	=
++			QMI_IPA_IPFLTR_NUM_MEQ_128_EQNS_V01,
++		.elem_size	= sizeof(
++			struct ipa_ipfltr_mask_eq_128_type_v01),
++		.array_type	= STATIC_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_rule_type_v01,
++			offset_meq_128),
++		.ei_array	= ipa_ipfltr_mask_eq_128_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					metadata_meq32_present),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct ipa_ipfltr_mask_eq_32_type_v01),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					metadata_meq32),
++		.ei_array	= ipa_ipfltr_mask_eq_32_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_rule_type_v01,
++					ipv4_frag_eq_present),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_filter_spec_type_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					filter_spec_identifier),
++	},
++	{
++		.data_type	= QMI_SIGNED_4_BYTE_ENUM,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					ip_type),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct ipa_filter_rule_type_v01),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					filter_rule),
++		.ei_array	= ipa_filter_rule_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_SIGNED_4_BYTE_ENUM,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					filter_action),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					is_routing_table_index_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					route_table_index),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					is_mux_id_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(struct ipa_filter_spec_type_v01,
++					mux_id),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_install_fltr_rule_req_msg_data_v01_ei[] = {
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			filter_spec_list_valid),
++	},
++	{
++		.data_type	= QMI_DATA_LEN,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			filter_spec_list_len),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= QMI_IPA_MAX_FILTERS_V01,
++		.elem_size	= sizeof(struct ipa_filter_spec_type_v01),
++		.array_type	= VAR_LEN_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			filter_spec_list),
++		.ei_array	= ipa_filter_spec_type_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x11,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			source_pipe_index_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x11,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			source_pipe_index),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x12,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			num_ipv4_filters_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x12,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			num_ipv4_filters),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x13,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			num_ipv6_filters_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x13,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			num_ipv6_filters),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x14,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			xlat_filter_indices_list_valid),
++	},
++	{
++		.data_type	= QMI_DATA_LEN,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x14,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			xlat_filter_indices_list_len),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= QMI_IPA_MAX_FILTERS_V01,
++		.elem_size	= sizeof(u32),
++		.array_type	= VAR_LEN_ARRAY,
++		.tlv_type	= 0x14,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_req_msg_v01,
++			xlat_filter_indices_list),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_filter_rule_identifier_to_handle_map_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_rule_identifier_to_handle_map_v01,
++			filter_spec_identifier),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_rule_identifier_to_handle_map_v01,
++			filter_handle),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_install_fltr_rule_resp_msg_data_v01_ei[] = {
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct qmi_response_type_v01),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x02,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_resp_msg_v01,
++			resp),
++		.ei_array       = qmi_response_type_v01_ei,
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_resp_msg_v01,
++			filter_handle_list_valid),
++	},
++	{
++		.data_type	= QMI_DATA_LEN,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_resp_msg_v01,
++			filter_handle_list_len),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= QMI_IPA_MAX_FILTERS_V01,
++		.elem_size	= sizeof(
++			struct ipa_filter_rule_identifier_to_handle_map_v01),
++		.array_type	= VAR_LEN_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_install_fltr_rule_resp_msg_v01,
++			filter_handle_list),
++		.ei_array	=
++			ipa_filter_rule_identifier_to_handle_map_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_filter_handle_to_index_map_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_handle_to_index_map_v01,
++			filter_handle),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++		.offset		= offsetof(
++			struct ipa_filter_handle_to_index_map_v01,
++			filter_index),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_fltr_installed_notif_req_msg_data_v01_ei[] = {
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x01,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			source_pipe_index),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_2_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u16),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x02,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			install_status),
++	},
++	{
++		.data_type	= QMI_DATA_LEN,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x03,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			filter_index_list_len),
++	},
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= QMI_IPA_MAX_FILTERS_V01,
++		.elem_size	= sizeof(
++			struct ipa_filter_handle_to_index_map_v01),
++		.array_type	= VAR_LEN_ARRAY,
++		.tlv_type	= 0x03,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			filter_index_list),
++		.ei_array	= ipa_filter_handle_to_index_map_data_v01_ei,
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			embedded_pipe_index_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x10,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			embedded_pipe_index),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x11,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			retain_header_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_1_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x11,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			retain_header),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x12,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			embedded_call_mux_id_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x12,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			embedded_call_mux_id),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x13,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			num_ipv4_filters_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x13,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			num_ipv4_filters),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x14,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			num_ipv6_filters_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x14,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			num_ipv6_filters),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x15,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			start_ipv4_filter_idx_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x15,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			start_ipv4_filter_idx),
++	},
++	{
++		.data_type	= QMI_OPT_FLAG,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u8),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x16,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			start_ipv6_filter_idx_valid),
++	},
++	{
++		.data_type	= QMI_UNSIGNED_4_BYTE,
++		.elem_len	= 1,
++		.elem_size	= sizeof(u32),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x16,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_req_msg_v01,
++			start_ipv6_filter_idx),
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++static const struct qmi_elem_info ipa_fltr_installed_notif_resp_msg_data_v01_ei[] = {
++	{
++		.data_type	= QMI_STRUCT,
++		.elem_len	= 1,
++		.elem_size	= sizeof(struct qmi_response_type_v01),
++		.array_type	= NO_ARRAY,
++		.tlv_type	= 0x02,
++		.offset		= offsetof(
++			struct ipa_fltr_installed_notif_resp_msg_v01,
++			resp),
++		.ei_array	= qmi_response_type_v01_ei,
++	},
++	{
++		.data_type	= QMI_EOTI,
++		.array_type	= NO_ARRAY,
++		.tlv_type	= QMI_COMMON_TLV_TYPE,
++	},
++};
++
++#endif
+diff --git a/drivers/net/ipa2-lite/ipa-flt.c b/drivers/net/ipa2-lite/ipa-flt.c
+new file mode 100644
+index 000000000..90f7d083b
+--- /dev/null
++++ b/drivers/net/ipa2-lite/ipa-flt.c
+@@ -0,0 +1,200 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Uplink filter rules from the modem. Once a data call is up, the modem sends the rules for the AP's transmit
++ * pipe (QMI INSTALL_FILTER_RULE); they route the AP's QMAP traffic to the modem. They are installed as a system
++ * memory filter table of the transmit pipe, and the modem is told where each rule went (FILTER_INSTALLED_NOTIF).
++ *
++ * The rule encoding follows ipa_generate_hw_rule_from_eq() and the rule handling follows
++ * copy_ul_filter_rule_to_ipa() and wwan_add_ul_flt_rule_to_ipa() of the msm-3.10 IPA v2 driver:
++ * Copyright (c) 2012-2016, The Linux Foundation. All rights reserved.
++ */
++#include <linux/device.h>
++#include <linux/slab.h>
++
++#include "ipa.h"
++#include "ipa-flt-qmi.h"
++
++#define IPA_FLT_RULE_MAX_SZ	192
++#define IPA_FLT_HANDLE_START	69	/* UL_FILTER_RULE_HANDLE_START */
++
++enum {
++	QMI_IPA_IP_TYPE_V4 = 1,
++	QMI_IPA_IP_TYPE_V6 = 2,
++};
++
++static u8 *w8(u8 *b, u8 v)
++{
++	*b++ = v;
++	return b;
++}
++
++static u8 *w16(u8 *b, u16 v)
++{
++	*b++ = v;
++	*b++ = v >> 8;
++	return b;
++}
++
++static u8 *w32(u8 *b, u32 v)
++{
++	b = w16(b, v);
++	return w16(b, v >> 16);
++}
++
++/* The rule buffers start word aligned, so the offset from the start decides the padding */
++static u8 *pad(u8 *b, const u8 *start)
++{
++	while ((b - start) & 3)
++		*b++ = 0;
++	return b;
++}
++
++static u8 *meq32(u8 *b, const u8 *s, const struct ipa_ipfltr_mask_eq_32_type_v01 *e)
++{
++	b = w8(b, e->offset);
++	b = w32(b, e->mask);
++	b = w32(b, e->value);
++	return pad(b, s);
++}
++
++static u8 *meq128(u8 *b, const u8 *s, const struct ipa_ipfltr_mask_eq_128_type_v01 *e)
++{
++	int i;
++
++	b = w8(b, e->offset);
++	for (i = 0; i < 16; i++)
++		b = w8(b, e->mask[i]);
++	for (i = 0; i < 16; i++)
++		b = w8(b, e->value[i]);
++	return pad(b, s);
++}
++
++static u8 *range16(u8 *b, const u8 *s, const struct ipa_ipfltr_range_eq_16_type_v01 *e)
++{
++	b = w8(b, e->offset);
++	b = w16(b, e->range_high);
++	b = w16(b, e->range_low);
++	return pad(b, s);
++}
++
++/* QMI filter actions to the action field of a hardware rule */
++static u32 ipa_flt_action(u32 action)
++{
++	switch (action) {
++	case 1:		/* SRC_NAT */
++		return 1;
++	case 2:		/* DST_NAT */
++		return 2;
++	case 4:		/* EXCEPTION */
++		return 3;
++	default:	/* ROUTING */
++		return 0;
++	}
++}
++
++/* One rule: the header word, then the equations in the order the hardware evaluates them */
++static u8 *ipa_flt_gen_rule(u8 *b, const u8 *s, const struct ipa_filter_spec_type_v01 *spec)
++{
++	const struct ipa_filter_rule_type_v01 *r = &spec->filter_rule;
++	u32 hdr = r->rule_eq_bitmap;
++	int n;
++
++	hdr |= ipa_flt_action(spec->filter_action) << 16;
++	if (spec->is_routing_table_index_valid)
++		hdr |= (spec->route_table_index & 0x1f) << 21;
++	hdr |= BIT(26);		/* retain the QMAP header */
++	b = w32(b, hdr);
++
++	if (r->tos_eq_present)
++		b = pad(w8(b, r->tos_eq), s);
++	if (r->protocol_eq_present)
++		b = pad(w8(b, r->protocol_eq), s);
++	n = min_t(u8, r->num_offset_meq_32, 2);
++	if (n > 0)
++		b = meq32(b, s, &r->offset_meq_32[0]);
++	if (n > 1)
++		b = meq32(b, s, &r->offset_meq_32[1]);
++	n = min_t(u8, r->num_ihl_offset_range_16, 2);
++	if (n > 0)
++		b = range16(b, s, &r->ihl_offset_range_16[0]);
++	if (n > 1)
++		b = range16(b, s, &r->ihl_offset_range_16[1]);
++	if (r->ihl_offset_eq_16_present) {
++		b = w8(b, r->ihl_offset_eq_16.offset);
++		b = pad(w16(b, r->ihl_offset_eq_16.value), s);
++	}
++	if (r->ihl_offset_eq_32_present) {
++		b = w8(b, r->ihl_offset_eq_32.offset);
++		b = pad(w32(b, r->ihl_offset_eq_32.value), s);
++	}
++	n = min_t(u8, r->num_ihl_offset_meq_32, 2);
++	if (n > 0)
++		b = meq32(b, s, &r->ihl_offset_meq_32[0]);
++	if (r->num_offset_meq_128 > 0)
++		b = meq128(b, s, &r->offset_meq_128[0]);
++	if (r->num_offset_meq_128 > 1)
++		b = meq128(b, s, &r->offset_meq_128[1]);
++	if (r->tc_eq_present)
++		b = pad(w8(b, r->tc_eq), s);
++	if (r->flow_eq_present)
++		b = pad(w32(b, r->flow_eq), s);
++	if (n > 1)
++		b = meq32(b, s, &r->ihl_offset_meq_32[1]);
++	if (r->metadata_meq32_present)
++		b = meq32(b, s, &r->metadata_meq32);
++	if (r->ipv4_frag_eq_present)
++		b = pad(b, s);
++
++	return b;
++}
++
++int ipa_flt_install(struct device *dev, const struct ipa_install_fltr_rule_req_msg_v01 *req,
++		    struct ipa_install_fltr_rule_resp_msg_v01 *rsp,
++		    struct ipa_fltr_installed_notif_req_msg_v01 *notif)
++{
++	u32 num = req->filter_spec_list_valid ? req->filter_spec_list_len : 0;
++	u8 *buf[2], *pos[2];
++	u32 count[2] = { };
++	int i, ret = 0;
++
++	num = min_t(u32, num, QMI_IPA_MAX_FILTERS_V01);
++	buf[0] = kzalloc(2 * (num + 1) * IPA_FLT_RULE_MAX_SZ, GFP_KERNEL);
++	if (!buf[0])
++		return -ENOMEM;
++	buf[1] = buf[0] + (num + 1) * IPA_FLT_RULE_MAX_SZ;
++	pos[0] = buf[0];
++	pos[1] = buf[1];
++
++	notif->source_pipe_index = EP_TX;
++	notif->install_status = QMI_RESULT_SUCCESS_V01;
++	notif->filter_index_list_len = num;
++	rsp->filter_handle_list_valid = req->filter_spec_list_valid;
++	rsp->filter_handle_list_len = num;
++
++	for (i = 0; i < num; i++) {
++		const struct ipa_filter_spec_type_v01 *spec = &req->filter_spec_list[i];
++		int v6 = spec->ip_type == QMI_IPA_IP_TYPE_V6;
++
++		dev_info(dev, "UL filter %u: IPv%d, action %u, route %d, mux %d, eq %04x\n",
++			 spec->filter_spec_identifier, v6 ? 6 : 4, spec->filter_action,
++			 spec->is_routing_table_index_valid ? spec->route_table_index : -1,
++			 spec->is_mux_id_valid ? spec->mux_id : -1, spec->filter_rule.rule_eq_bitmap);
++
++		pos[v6] = ipa_flt_gen_rule(pos[v6], buf[v6], spec);
++
++		rsp->filter_handle_list[i].filter_spec_identifier = spec->filter_spec_identifier;
++		rsp->filter_handle_list[i].filter_handle = IPA_FLT_HANDLE_START + i;
++		notif->filter_index_list[i].filter_handle = IPA_FLT_HANDLE_START + i;
++		notif->filter_index_list[i].filter_index = count[v6]++;
++	}
++
++	for (i = 0; i < 2 && !ret; i++) {
++		/* The rule set ends with a zero word */
++		if (count[i])
++			pos[i] = w32(pos[i], 0);
++		ret = ipa_set_ul_filter(dev, i, buf[i], count[i] ? pos[i] - buf[i] : 0);
++	}
++
++	kfree(buf[0]);
++	return ret;
++}
+diff --git a/drivers/net/ipa2-lite/ipa-qmi.c b/drivers/net/ipa2-lite/ipa-qmi.c
+index be8279e3d..2d17156b3 100644
+--- a/drivers/net/ipa2-lite/ipa-qmi.c
++++ b/drivers/net/ipa2-lite/ipa-qmi.c
+@@ -12,6 +12,7 @@
+ #include <linux/types.h>
+ 
+ #include "ipa.h"
++#include "ipa-flt-qmi.h"
+ 
+ /* Request/response/indication QMI message ids used for IPA.  Receiving
+  * end issues a response for requests; indications require no response.
+@@ -19,6 +20,8 @@
+ #define IPA_QMI_INDICATION_REGISTER	0x20	/* modem -> AP request */
+ #define IPA_QMI_INIT_DRIVER		0x21	/* AP -> modem request */
+ #define IPA_QMI_INIT_COMPLETE		0x22	/* AP -> modem indication */
++#define IPA_QMI_INSTALL_FILTER		0x23	/* modem -> AP request */
++#define IPA_QMI_FILTER_INSTALLED	0x24	/* AP -> modem request (and back) */
+ 
+ /* The maximum size required for message types.  These sizes include
+  * the message data, along with type (1 byte) and length (2 byte)
+@@ -32,7 +35,7 @@
+ #define IPA_QMI_INIT_COMPLETE_IND_SZ		7	/* <- server handle */
+ 
+ /* Maximum size of messages we expect the AP to receive (max of above) */
+-#define IPA_QMI_SERVER_MAX_RCV_SZ		8
++#define IPA_QMI_SERVER_MAX_RCV_SZ		11293
+ #define IPA_QMI_CLIENT_MAX_RCV_SZ		25
+ 
+ /* Request message for the IPA_QMI_INDICATION_REGISTER request */
+@@ -913,6 +916,8 @@ struct ipa_qmi {
+ 	/* Information used for the client handle */
+ 	struct sockaddr_qrtr modem_sq;
+ 	struct work_struct init_driver_work;
++	struct work_struct flt_notif_work;
++	struct ipa_fltr_installed_notif_req_msg_v01 *flt_notif;
+ 
+ 	/* Flags used in negotiating readiness */
+ 	bool initial_boot   :1;
+@@ -1095,7 +1100,86 @@ static void ipa_server_indication_register(struct qmi_handle *qmi,
+ 	}
+ }
+ 
+-/* The server handles two request message types sent by the modem. */
++/* The modem's uplink filter rules for the AP transmit pipe: install them, then tell the modem where they went */
++static void ipa_server_install_filter(struct qmi_handle *qmi, struct sockaddr_qrtr *sq,
++				      struct qmi_txn *txn, const void *decoded)
++{
++	struct ipa_install_fltr_rule_resp_msg_v01 *rsp;
++	struct ipa_fltr_installed_notif_req_msg_v01 *notif;
++	struct ipa_qmi *ipa_qmi;
++	int ret;
++
++	ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
++	rsp = kzalloc(sizeof(*rsp), GFP_KERNEL);
++	notif = kzalloc(sizeof(*notif), GFP_KERNEL);
++	if (!rsp || !notif) {
++		kfree(rsp);
++		kfree(notif);
++		return;
++	}
++
++	ret = ipa_flt_install(ipa_qmi->dev, decoded, rsp, notif);
++	if (ret)
++		dev_err(ipa_qmi->dev, "error %d installing UL filter rules\n", ret);
++	rsp->resp.result = ret ? QMI_RESULT_FAILURE_V01 : QMI_RESULT_SUCCESS_V01;
++	rsp->resp.error = ret ? QMI_ERR_INTERNAL_V01 : QMI_ERR_NONE_V01;
++
++	ret = qmi_send_response(qmi, sq, txn, IPA_QMI_INSTALL_FILTER, 523,
++				ipa_install_fltr_rule_resp_msg_data_v01_ei, rsp);
++	kfree(rsp);
++	if (ret || notif->install_status != QMI_RESULT_SUCCESS_V01) {
++		kfree(notif);
++		return;
++	}
++
++	kfree(xchg(&ipa_qmi->flt_notif, notif));
++	schedule_work(&ipa_qmi->flt_notif_work);
++}
++
++static void ipa_flt_notif_work(struct work_struct *work)
++{
++	struct ipa_qmi *ipa_qmi = container_of(work, struct ipa_qmi, flt_notif_work);
++	struct ipa_fltr_installed_notif_req_msg_v01 *notif = xchg(&ipa_qmi->flt_notif, NULL);
++	struct ipa_fltr_installed_notif_resp_msg_v01 rsp = { };
++	struct qmi_txn txn;
++	int ret;
++
++	if (!notif)
++		return;
++
++	ret = qmi_txn_init(&ipa_qmi->client_handle, &txn, ipa_fltr_installed_notif_resp_msg_data_v01_ei, &rsp);
++	if (ret >= 0) {
++		ret = qmi_send_request(&ipa_qmi->client_handle, &ipa_qmi->modem_sq, &txn,
++				       IPA_QMI_FILTER_INSTALLED, 574,
++				       ipa_fltr_installed_notif_req_msg_data_v01_ei, notif);
++		if (ret)
++			qmi_txn_cancel(&txn);
++		else
++			ret = qmi_txn_wait(&txn, 5 * HZ);
++	}
++	/* Without a response handler the result is the decoded length */
++	if (ret > 0)
++		ret = 0;
++	if (ret || rsp.resp.result != QMI_RESULT_SUCCESS_V01)
++		dev_err(ipa_qmi->dev, "filter installed notification: error %d, result %u/%u\n",
++			ret, rsp.resp.result, rsp.resp.error);
++	else
++		dev_info(ipa_qmi->dev, "%u UL filter rules installed\n", notif->filter_index_list_len);
++	kfree(notif);
++}
++
++/* The modem may also report rules it installed itself */
++static void ipa_server_filter_installed(struct qmi_handle *qmi, struct sockaddr_qrtr *sq,
++					struct qmi_txn *txn, const void *decoded)
++{
++	struct ipa_fltr_installed_notif_resp_msg_v01 rsp = { };
++
++	rsp.resp.result = QMI_RESULT_SUCCESS_V01;
++	qmi_send_response(qmi, sq, txn, IPA_QMI_FILTER_INSTALLED, 7,
++			  ipa_fltr_installed_notif_resp_msg_data_v01_ei, &rsp);
++}
++
++/* The server handles these request message types sent by the modem. */
+ static const struct qmi_msg_handler ipa_server_msg_handlers[] = {
+ 	{
+ 		.type		= QMI_REQUEST,
+@@ -1104,6 +1188,20 @@ static const struct qmi_msg_handler ipa_server_msg_handlers[] = {
+ 		.decoded_size	= IPA_QMI_INDICATION_REGISTER_REQ_SZ,
+ 		.fn		= ipa_server_indication_register,
+ 	},
++	{
++		.type		= QMI_REQUEST,
++		.msg_id		= IPA_QMI_INSTALL_FILTER,
++		.ei		= ipa_install_fltr_rule_req_msg_data_v01_ei,
++		.decoded_size	= sizeof(struct ipa_install_fltr_rule_req_msg_v01),
++		.fn		= ipa_server_install_filter,
++	},
++	{
++		.type		= QMI_REQUEST,
++		.msg_id		= IPA_QMI_FILTER_INSTALLED,
++		.ei		= ipa_fltr_installed_notif_req_msg_data_v01_ei,
++		.decoded_size	= sizeof(struct ipa_fltr_installed_notif_req_msg_v01),
++		.fn		= ipa_server_filter_installed,
++	},
+ 	{ },
+ };
+ 
+@@ -1288,6 +1386,7 @@ struct ipa_qmi *ipa_qmi_setup(struct device *dev, const struct ipa_partition *la
+ 
+ 	/* We need this ready before the service lookup is added */
+ 	INIT_WORK(&ipa_qmi->init_driver_work, ipa_client_init_driver_work);
++	INIT_WORK(&ipa_qmi->flt_notif_work, ipa_flt_notif_work);
+ 
+ 	ret = qmi_add_lookup(&ipa_qmi->client_handle, IPA_MODEM_SERVICE_SVC_ID,
+ 			     IPA_MODEM_SVC_VERS, IPA_MODEM_SERVICE_INS_ID);
+@@ -1328,6 +1427,8 @@ bool ipa_qmi_is_modem_ready(struct ipa_qmi *ipa_qmi)
+ void ipa_qmi_teardown(struct ipa_qmi *ipa_qmi)
+ {
+ 	cancel_work_sync(&ipa_qmi->init_driver_work);
++	cancel_work_sync(&ipa_qmi->flt_notif_work);
++	kfree(xchg(&ipa_qmi->flt_notif, NULL));
+ 
+ 	qmi_handle_release(&ipa_qmi->client_handle);
+ 	memset(&ipa_qmi->client_handle, 0, sizeof(ipa_qmi->client_handle));
+diff --git a/drivers/net/ipa2-lite/ipa.c b/drivers/net/ipa2-lite/ipa.c
+index 41acea083..3621bcc61 100644
+--- a/drivers/net/ipa2-lite/ipa.c
++++ b/drivers/net/ipa2-lite/ipa.c
+@@ -95,6 +95,7 @@ struct ipa {
+ 	void *ssr_cookie;
+ 	void __iomem *mmio, *regs, *sram;
+ 	struct ipa_dma_obj system_hdr;
++	struct ipa_dma_obj ul_flt[2];
+ };
+ 
+ struct ipa_ndev {
+@@ -1168,6 +1169,81 @@ void ipa_modem_set_present(struct device *dev, bool present)
+ 	(present ? netif_device_attach : netif_device_detach) (ipa->modem);
+ }
+ 
++/* Write one word of the IPA SRAM through the command pipe */
++static int ipa_sram_write32(struct ipa *ipa, u32 offset, u32 val)
++{
++	struct ipa_ep *ep = ipa->ep + EP_CMD;
++	struct ipa_dma_obj pld, cmd_args;
++	struct fifo_desc desc;
++	union ipa_cmd *cmd;
++	int ret, reserved;
++
++	reserved = ipa_reserve_descs(ep, 1);
++	if (!reserved)
++		return -EBUSY;
++
++	ret = ipa_dma_alloc(ipa, &cmd_args, sizeof(*cmd));
++	if (ret)
++		goto release_descs;
++
++	ret = ipa_dma_alloc(ipa, &pld, sizeof(val));
++	if (ret)
++		goto free_cmd_args;
++
++	*(u32 *)pld.virt = val;
++	cmd = cmd_args.virt;
++	cmd->dma_smem.system_addr = pld.addr;
++	cmd->dma_smem.local_addr = offset;
++	cmd->dma_smem.size = sizeof(val);
++	ipa_setup_cmd_desc(&desc, IPA_CMD_DMA_SHARED_MEM, &cmd_args, cmd);
++
++	ret = ipa_submit_sync(ep, &desc, 1);
++
++	ipa_dma_free(&pld);
++free_cmd_args:
++	ipa_dma_free(&cmd_args);
++release_descs:
++	ipa_release_descs(ep, reserved);
++
++	return ret;
++}
++
++/*
++ * Point the filter table of the transmit pipe at a rule set in system memory (bit 0 clear), or back at the empty
++ * rule set of the driver when there are no rules.
++ */
++int ipa_set_ul_filter(struct device *dev, bool v6, const void *rules, u32 len)
++{
++	struct ipa *ipa = dev_get_drvdata(dev);
++	struct ipa_partition *ft = &ipa->layout[v6 ? MEM_FT_V6 : MEM_FT_V4];
++	struct ipa_dma_obj obj = { }, old;
++	u32 entry;
++	int ret;
++
++	if (len) {
++		ret = ipa_dma_alloc(ipa, &obj, len);
++		if (ret)
++			return ret;
++		memcpy(obj.virt, rules, len);
++		entry = obj.addr;
++	} else {
++		entry = (ipa->layout[MEM_DRV].offset - ft->offset) | 1;
++	}
++
++	/* The header: the bitmap, the global table, then one entry per pipe */
++	ret = ipa_sram_write32(ipa, ft->offset + 4 * (2 + EP_TX), entry);
++	if (ret) {
++		ipa_dma_free(&obj);
++		return ret;
++	}
++
++	old = ipa->ul_flt[v6];
++	ipa->ul_flt[v6] = obj;
++	ipa_dma_free(&old);
++
++	return 0;
++}
++
+ static int ipa_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+diff --git a/drivers/net/ipa2-lite/ipa.h b/drivers/net/ipa2-lite/ipa.h
+index d42d72d67..05ba028c6 100644
+--- a/drivers/net/ipa2-lite/ipa.h
++++ b/drivers/net/ipa2-lite/ipa.h
+@@ -39,3 +39,12 @@ bool ipa_qmi_is_modem_ready(struct ipa_qmi *ipa_qmi);
+ void ipa_qmi_uc_loaded(struct ipa_qmi *ipa_qmi);
+ void ipa_qmi_teardown(struct ipa_qmi *ipa_qmi);
+ void ipa_modem_set_present(struct device *dev, bool present);
++
++struct ipa_install_fltr_rule_req_msg_v01;
++struct ipa_install_fltr_rule_resp_msg_v01;
++struct ipa_fltr_installed_notif_req_msg_v01;
++
++int ipa_set_ul_filter(struct device *dev, bool v6, const void *rules, u32 len);
++int ipa_flt_install(struct device *dev, const struct ipa_install_fltr_rule_req_msg_v01 *req,
++		    struct ipa_install_fltr_rule_resp_msg_v01 *rsp,
++		    struct ipa_fltr_installed_notif_req_msg_v01 *notif);
