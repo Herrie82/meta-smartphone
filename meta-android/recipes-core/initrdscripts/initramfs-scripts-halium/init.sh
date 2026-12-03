@@ -774,6 +774,52 @@ mount_kernel_modules() {
     fi
 }
 
+setup_machine_id() {
+    # Keep the machine ID on the data partition and bind it over the rootfs's
+    # /etc/machine-id.
+    #
+    # On a read-only rootfs systemd finds /etc/machine-id empty, makes up an
+    # ID for this boot only, and its systemd-machine-id-commit.service is
+    # skipped (ConditionPathIsReadWrite=/etc): a new ID at every boot, so a new
+    # journal each time, and a new adb serial, which is derived from it. A link
+    # from /etc into /var does not help on a first boot: systemd then mounts
+    # its transient file over the link's target, and the commit only looks at
+    # /etc/machine-id. With a valid ID in place before systemd starts, none of
+    # that runs. Nothing in the image uses ConditionFirstBoot, which an ID
+    # made here instead of by systemd skips.
+    #
+    # The first time, an ID the rootfs already holds (a writable rootfs where
+    # systemd wrote one) is carried over, so the device keeps its identity.
+    [ -n "$datadir" ] && [ -d "$datadir" ] || return 0
+    etcid=${rootmnt}/etc/machine-id
+    store=$datadir/machine-id
+    machine_id_valid() { grep -qxE '[0-9a-f]{32}' "$1" 2>/dev/null && ! grep -qx '0\{32\}' "$1"; }
+
+    if ! machine_id_valid "$store"; then
+        if machine_id_valid "$etcid"; then
+            cp "$etcid" "$store.tmp"
+            tell_kmsg "machine-id: kept the rootfs's own"
+        else
+            # A random (version 4) ID, as systemd would make it. hexdump, as
+            # this busybox's od knows neither -A nor -N nor -t.
+            hexdump -n 16 -e '16/1 "%02x" "\n"' /dev/urandom |
+                awk '{ printf "%s4%s%x%s\n", substr($0, 1, 12), substr($0, 14, 3),
+                       8 + index("0123456789abcdef", substr($0, 17, 1)) % 4,
+                       substr($0, 18) }' > "$store.tmp"
+            tell_kmsg "machine-id: made a new one"
+        fi
+        machine_id_valid "$store.tmp" && chmod 0444 "$store.tmp" && mv -f "$store.tmp" "$store" ||
+            { rm -f "$store.tmp"; tell_kmsg "WARNING: could not store a machine-id"; return 0; }
+    fi
+
+    # Bound only over a plain file: a rootfs without one (or with a link
+    # there) is left to systemd.
+    if [ -f "$etcid" ] && [ ! -L "$etcid" ]; then
+        mount -o bind "$store" "$etcid" ||
+            tell_kmsg "WARNING: could not bind $store over /etc/machine-id"
+    fi
+}
+
 # Create /dev/<partname> symlinks from sysfs PARTNAME.
 #
 # mountroot() locates the data partition with
@@ -1891,6 +1937,8 @@ umount -l /sys
 # it needs ${rootmnt} and the data directory mounted.
 mount_kernel_modules
 stage "kernel modules staged"
+
+setup_machine_id
 
 tell_kmsg "Setup the user data directory"
 # finally setup the user data directory
