@@ -985,6 +985,44 @@ stage_our_kernel_modules() {
     fi
 }
 
+# Binary fixes to vendor modules the initramfs itself loads, each tied to one
+# exact build by sha256: an unknown build is left alone, and a patched file
+# is used only if it comes out as the expected sha256.
+#
+# mali_kbase, Pixel 6a (bluejay) Android 12 SD2A.220601.002.B1, from vendor_boot:
+# gpu_dvfs_kctx_init() looks the calling process up by its tgid with
+# find_get_pid() + get_pid_task() and uses the task without a NULL check. In the
+# LXC container's PID namespace the lookup fails, so the first GPU client
+# (android.hardware.* in the container) oopses the kernel at
+# gpu_dvfs_kctx_init+0x48 - seen on the phone 31 s into the boot. Load PID 1
+# instead (ldr w0,[x8] -> mov w0,#1, .text 0x60f10, file offset 0x61f10): that
+# is the container's init, which always exists. The same fix as the bluejay
+# Android 16 port's (achunt2143), at this build's offset. On Android 16 the
+# driver comes from vendor_dlkm, not from here, so this does not apply to it.
+#
+# Fields: file, sha256 before, file offset, 4 bytes (octal), sha256 after.
+VENDOR_MODULE_PATCHES="
+mali_kbase.ko e7197872d06a1d0ddcf155ecca0704977f1ea6db73f76c76444e865005b338c1 401168 \040\000\200\122 a82e769772fe09a27448677633f490e0264201381bdcc71754d678477859db7e
+"
+patch_known_vendor_modules() {
+    echo "$VENDOR_MODULE_PATCHES" | while read -r _pf _pbefore _poff _pbytes _pafter; do
+        [ -n "$_pf" ] || continue
+        _pko=/lib/modules/$_pf
+        [ -f "$_pko" ] || continue
+        [ "$(sha256sum "$_pko" | cut -d' ' -f1)" = "$_pbefore" ] || continue
+        # shellcheck disable=SC2059 # the field is the octal escapes to write
+        cp "$_pko" "$_pko.patching" &&
+            printf "$_pbytes" | dd of="$_pko.patching" bs=1 seek="$_poff" conv=notrunc 2>/dev/null
+        if [ "$(sha256sum "$_pko.patching" 2>/dev/null | cut -d' ' -f1)" = "$_pafter" ]; then
+            mv -f "$_pko.patching" "$_pko"
+            tell_kmsg "initrd: patched $_pf (known build, see VENDOR_MODULE_PATCHES)"
+        else
+            rm -f "$_pko.patching"
+            tell_kmsg "initrd: WARNING: patching $_pf gave an unexpected result, left as shipped"
+        fi
+    done
+}
+
 load_kernel_modules() {
     # GKI devices ship the early kernel modules at /lib/modules in a vendor
     # ramdisk the bootloader merges before this one (a vendor_boot "dlkm"
@@ -996,6 +1034,7 @@ load_kernel_modules() {
     # ours over theirs first - the list and the dependency data stay the
     # vendor's, only the binaries become ours
     stage_our_kernel_modules
+    patch_known_vendor_modules
     tell_kmsg "initrd: loading $(wc -l < /lib/modules/modules.load) vendor kernel modules"
     # The kernel does NOT apply "module.param=" cmdline options to loadable
     # modules - modprobe does, by parsing /proc/cmdline and passing them to
