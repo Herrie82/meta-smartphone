@@ -464,10 +464,22 @@ fi
 # unavailable". Seen on the Galaxy A3 (2015) (MSM8916, no QRTR, no netmgrd);
 # with "net" kept it brought up an LTE data call (29 Nov 2026).
 #
+# Google Tensor (Samsung LSI modem) ships neither: no libsec-ril.so, but
+# rild_exynos and cbd. rild_exynos looks up rmnet0.. in
+# RilApplication::InitInstance; in the container's own namespace there is none,
+# it logs "RIL RESET by RilApplication Init Fail" every two seconds and never
+# registers a radio slot, so ofono has no modem. The Goodix fingerprint HAL
+# fails the same way on its netlink socket (protocol 25 exists only in the
+# host's namespace), and the boot took 77 s instead of 30 s. Found on bluejay
+# (Pixel 6a, Android 16 vendor) by the bluejay port (achunt2143): with "net"
+# kept, ofono shows /ril_0. The Android 12 vendor ships the same two binaries
+# and no libsec-ril.so either.
+#
 # The config is built once for the generic rootfs, so decide here, per device:
 # a kernel that offers QRTR plus a vendor that ships rmt_storage (QMI over QRTR),
 # a vendor that ships netmgrd, a MediaTek modem (a mtk*rild in the vendor, or
-# ccmni interfaces on the host) or a Samsung RIL get the host's network namespace.
+# ccmni interfaces on the host) or a Samsung RIL (libsec-ril.so, or Tensor's
+# rild_exynos / cbd) get the host's network namespace.
 # LUNEOS_LXC_KEEP_NET=0/1 overrides.
 lxc_config=/var/lib/lxc/android/config
 keep_net=${LUNEOS_LXC_KEEP_NET:-}
@@ -483,6 +495,9 @@ if [ -z "$keep_net" ]; then
     elif [ -e "$ANDROID_ROOT/vendor/lib/libsec-ril.so" ] || [ -e "$ANDROID_ROOT/vendor/lib64/libsec-ril.so" ]; then
         keep_net=1
         keep_net_why="Samsung RIL (libsec-ril.so)"
+    elif [ -e "$ANDROID_ROOT/vendor/bin/hw/rild_exynos" ] || [ -e "$ANDROID_ROOT/vendor/bin/cbd" ]; then
+        keep_net=1
+        keep_net_why="Samsung LSI modem (rild_exynos / cbd)"
     else
         for f in "$ANDROID_ROOT"/vendor/bin/hw/mtk*rild "$ANDROID_ROOT"/vendor/bin/mtk*rild \
                  /sys/class/net/ccmni0; do
