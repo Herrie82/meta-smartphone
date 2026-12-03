@@ -205,6 +205,7 @@ footprint.
 | Modem | registers | AT&T LTE; needs `ofono-conf/talkman/environment.conf` (no `OFONO_RIL_DEVICE`) in meta-luneos, or the UI watches a dead ril_0 modem |
 | SMS | works | sending tested over LTE; receiving not yet tested |
 | Mobile data | works | LTE, rmnet1, connects on its own at boot; needs oFono patch 0204 (meta-luneos) and the talkman ofono drop-in that skips msm-modem-uim-selection.sh |
+| Modem crash recovery | works | the kernel restarts the modem; modem-recover.service (started by udev) reopens its QMI channel, redoes the SIM steps and restarts oFono: data back in about 25 s |
 | Voice calls | need VoLTE | AT&T has no 3G fallback; the network rejects the call without IMS |
 | Audio | works | speaker plays (boot chime); earpiece, headset and microphone not yet tested |
 | Sensors | load | accelerometer, gyroscope, magnetometer, light, proximity, orientation, compass all load in sensorfwd |

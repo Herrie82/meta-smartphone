@@ -20,6 +20,9 @@ SRC_URI = " \
     file://rmtfs-talkman.conf \
     file://ofono-talkman.conf \
     file://60-talkman-ofono.rules \
+    file://modem-recover.sh \
+    file://modem-recover.service \
+    file://61-talkman-modem-recover.rules \
     file://qmisend.c \
     file://qmuxcmd.c \
 "
@@ -38,7 +41,7 @@ do_compile() {
 
 do_install() {
     install -d ${D}${sbindir}
-    for f in talkman-modem-fs.sh modem-up.sh modem-sim.sh modem-setup.sh modem-dpm.sh; do
+    for f in talkman-modem-fs.sh modem-up.sh modem-sim.sh modem-setup.sh modem-dpm.sh modem-recover.sh; do
         install -m 0755 ${S}/$f ${D}${sbindir}/$f
     done
     install -m 0755 qmisend qmuxcmd ${D}${sbindir}/
@@ -48,8 +51,11 @@ do_install() {
     install -D -m 0644 ${S}/rmtfs-talkman.conf ${D}${systemd_system_unitdir}/rmtfs.service.d/talkman.conf
     install -D -m 0644 ${S}/ofono-talkman.conf ${D}${systemd_system_unitdir}/ofono.service.d/talkman.conf
     install -D -m 0644 ${S}/60-talkman-ofono.rules ${D}${nonarch_base_libdir}/udev/rules.d/60-talkman-ofono.rules
+    # Not enabled: udev starts it when the modem comes back after a crash
+    install -D -m 0644 ${S}/modem-recover.service ${D}${systemd_system_unitdir}/modem-recover.service
+    install -D -m 0644 ${S}/61-talkman-modem-recover.rules ${D}${nonarch_base_libdir}/udev/rules.d/61-talkman-modem-recover.rules
 }
 
 FILES:${PN} += "${systemd_system_unitdir} ${nonarch_base_libdir}/udev/rules.d"
 
-RDEPENDS:${PN} = "rmtfs qrtr ofono libqmi"
+RDEPENDS:${PN} = "rmtfs qrtr ofono libqmi connman-client"
