@@ -80,6 +80,7 @@ SRC_URI = " \
     file://70-fpdata-dirs \
     file://mem-sleep.service \
     file://cpuidle-deep.service \
+    file://mnt.mount \
 "
 
 # Create additional android users we need (need to have same UIDs as in android)
@@ -252,6 +253,20 @@ do_install() {
     install -m 0644 ${UNPACKDIR}/mem-sleep.service ${D}${systemd_system_unitdir}/mem-sleep.service
     install -m 0644 ${UNPACKDIR}/cpuidle-deep.service ${D}${systemd_system_unitdir}/cpuidle-deep.service
 
+    # /mnt in memory; see the unit. Enabled by hand like android-system.service,
+    # and for a stronger reason: the systemd class would restart it on every
+    # upgrade, and a fresh tmpfs over /mnt on a running phone hides every
+    # /mnt/vendor mount underneath the container.
+    install -m 0644 ${UNPACKDIR}/mnt.mount ${D}${systemd_system_unitdir}/mnt.mount
+    install -d ${D}${sysconfdir}/systemd/system/local-fs.target.wants
+    ln -sf ${systemd_system_unitdir}/mnt.mount \
+        ${D}${sysconfdir}/systemd/system/local-fs.target.wants/mnt.mount
+
+    # Mount points mount-android.sh mounts onto. They were made at the first
+    # boot by mkdir, which a read-only rootfs refuses, and without /vendor_dlkm
+    # the vendor's modules do not load.
+    install -d ${D}/apex ${D}/odm ${D}/vendor_dlkm
+
     # Compatibility symlinks for the Android filesystem layout.
     #
     # These live here rather than in android-system-image because they describe
@@ -274,7 +289,7 @@ do_install() {
         ${D}${sysconfdir}/systemd/system/basic.target.requires/android-system.service
 }
 
-FILES:${PN} += "/cache /data /factory /firmware /persist /system /vendor"
+FILES:${PN} += "/cache /data /factory /firmware /persist /system /vendor /apex /odm /vendor_dlkm"
 
 # The stubs are shebanged "#!/system/bin/sh": they are bind-mounted over Android
 # service binaries and only ever run inside the container's mount namespace,
@@ -308,6 +323,7 @@ SYSTEMD_SERVICE:${PN} = ""
 FILES:${PN} += "${systemd_system_unitdir}/android-system.service"
 FILES:${PN} += "${systemd_system_unitdir}/mem-sleep.service"
 FILES:${PN} += "${systemd_system_unitdir}/cpuidle-deep.service"
+FILES:${PN} += "${systemd_system_unitdir}/mnt.mount"
 
 pkg_postinst:${PN}() {
     if type systemctl >/dev/null 2>/dev/null; then
