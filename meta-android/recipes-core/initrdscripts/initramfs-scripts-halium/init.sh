@@ -720,6 +720,29 @@ mount_kernel_modules() {
     fi
     [ -n "$src" ] || { tell_kmsg "no staged kernel modules for $kver"; return 0; }
 
+    # Stage beside the rootfs, not into it. The rootfs is meant to be
+    # read-only (and under OSTree it is), so /usr/lib/modules gets an overlay
+    # whose upper layer lives on the data partition: the modules show up at
+    # /lib/modules/$kver as before, depmod (luneos-device-config) can still
+    # write next to them, and the rootfs is never touched. On the data
+    # partition rather than in a tmpfs, so they are copied once per boot image
+    # and not every boot: bramble carries 329 of them. Already a mount point
+    # means a second run; no overlay support (3.4 and 3.10 kernels) or no
+    # data partition leaves the old way, which needs a writable rootfs.
+    moddir=${rootmnt}/usr/lib/modules
+    if [ -d "$moddir" ] && [ -n "$datadir" ] && [ -d "$datadir" ] &&
+       ! mountpoint -q "$moddir"; then
+        modstore=$datadir/kernel-modules
+        if mkdir -p "$modstore/upper" "$modstore/work" &&
+           mount -t overlay overlay \
+               -o "lowerdir=$moddir,upperdir=$modstore/upper,workdir=$modstore/work" \
+               "$moddir" 2>/dev/null; then
+            tell_kmsg "kernel modules overlay: $moddir over $modstore"
+        else
+            tell_kmsg "no overlay for $moddir, staging into the rootfs itself"
+        fi
+    fi
+
     # The marker holds a fingerprint of what was staged, not just its presence.
     # uname -r does not change when a kernel is rebuilt, and each build signs
     # with a key of its own (kernel-module-signing.inc). A marker that only said
@@ -1862,9 +1885,10 @@ tell_kmsg "Umounting unneeded filesystems"
 umount -l /proc
 umount -l /sys
 
-# Our own build of the vendor's kernel modules, staged into the rootfs for
-# mount-android.sh to bind over /android/vendor/lib/modules. Done here rather
-# than earlier because it needs ${rootmnt} mounted and writable.
+# Our own build of the vendor's kernel modules, staged under the rootfs's
+# /lib/modules (an overlay kept on the data partition) for mount-android.sh to
+# bind over /android/vendor/lib/modules. Done here rather than earlier because
+# it needs ${rootmnt} and the data directory mounted.
 mount_kernel_modules
 stage "kernel modules staged"
 
