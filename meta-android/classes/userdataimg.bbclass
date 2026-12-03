@@ -28,8 +28,8 @@ USERDATA_IMAGE_SLACK ?= "128"
 USERDATA_IMAGE_ANDROID_ROOTFS ?= "${@'halium-gsi-${MACHINE}.img' if d.getVar('VIRTUAL-RUNTIME_android-system-image') == '' else ''}"
 do_image_userdataimg[depends] += "${@'halium-gsi-image:do_deploy' if d.getVar('USERDATA_IMAGE_ANDROID_ROOTFS') else ''}"
 
-# Extra ext4 features for mke2fs to clear (or set), comma separated and merged into
-# the one -O argument, e.g. "^64bit,^metadata_csum,^metadata_csum_seed,^orphan_file".
+# Extra ext4 features for mke2fs to clear (or set), comma separated, passed as its
+# -O argument, e.g. "^64bit,^metadata_csum,^metadata_csum_seed,^orphan_file".
 # The default mke2fs.conf of a current e2fsprogs turns those four on, and a kernel
 # older than 3.18 (the SM-T520's 3.4) cannot mount them: the initramfs finds the
 # partition and then fails to read it. Empty by default, so machines on newer
@@ -68,11 +68,16 @@ IMAGE_CMD:userdataimg () {
     size_mb=`expr $content_mb + ${USERDATA_IMAGE_SLACK}`
 
     rm -f $target
-    features="^has_journal"
+    # Keep the journal. The image used to be made with -O ^has_journal, and a
+    # flashed filesystem never gets one afterwards: a Pixel 6a whose kernel
+    # panicked during the Android container's first boot was left with
+    # directories under /data failing their checksums, and every service that
+    # touched them crash-looped.
+    features_opt=
     if [ -n "${USERDATA_IMAGE_FEATURES}" ] ; then
-        features="$features,${USERDATA_IMAGE_FEATURES}"
+        features_opt="-O ${USERDATA_IMAGE_FEATURES}"
     fi
-    mke2fs -q -t ext4 -L userdata -b 4096 -O "$features" \
+    mke2fs -q -t ext4 -L userdata -b 4096 $features_opt \
         -d $staging $target "$size_mb"M
 
     # mke2fs -d keeps the build user's ownership; root is the only user the
