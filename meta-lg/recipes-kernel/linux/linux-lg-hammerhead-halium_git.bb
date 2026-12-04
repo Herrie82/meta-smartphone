@@ -37,7 +37,9 @@ S = "${UNPACKDIR}/${BP}"
 #    that stops udev opening loop devices avoids it.
 #  - msm_cpp: do not panic when its firmware is missing.
 #  - ASoC DPCM: clear a dangling FE runtime pointer in the open path, the best-fitting
-#    explanation for the snd_pcm_drop panic (not yet shown on hardware to cure it).
+#    explanation for the snd_pcm_drop panic. It does not cure it: with it, the panic still hit
+#    one boot of four on 4 Dec 2026, in an snd-ctl process that com.webos.service.pdm's udev
+#    rule ran on every PCM node. That rule now runs it on control devices only.
 #  - ASoC DPCM: do not connect a BE that has no stream in the requested direction. Recording
 #    video opened a capture PCM whose path reached such a BE, and soc_pcm_open() dereferenced its
 #    NULL private_data (panic in qml-runner, last_kmsg saved). Not yet run on the device.
@@ -48,6 +50,10 @@ S = "${UNPACKDIR}/${BP}"
 #    one when a bus message races a metadata stream off; once the stream was recreated, buf_done
 #    for that index hit the stale entry (a freed vb2 buffer) and never delivered the real one, so
 #    a capture request lost its metadata and camera_service put the camera in an error state.
+#  - binder: on BC_FREE_BUFFER, queue a node's next oneway transaction on the process, not on
+#    the freeing thread. ofono frees from its main loop, so IRadio responses got stuck there
+#    and ofono saw no SIM or stayed "searching" on every boot checked; six boots with it
+#    registered on LTE.
 KERNEL_HAS_RENAMEAT2 = "1"
 # The 64-bit time clock calls (see halium-kernel-3.4.inc).
 KERNEL_ADD_CLOCK_TIME64 = "1"
@@ -57,7 +63,7 @@ do_configure:prepend() {
     cp -v -f ${S}/arch/arm/configs/lineageos_hammerhead_defconfig ${WORKDIR}/defconfig
 }
 
-SRCREV = "8ec5014fa92be0d81dd256cf2ec639e42e16d96b"
+SRCREV = "afb14b7a8ab1a7b7540d5fcdd1c82c801a9b3553"
 
 LINUX_VERSION = "3.4.0"
 PV = "${LINUX_VERSION}+git"
