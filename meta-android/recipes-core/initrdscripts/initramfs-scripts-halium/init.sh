@@ -2003,6 +2003,25 @@ mount -o remount,bind,rw,nosuid,nodev,noexec $datadir/userdata ${rootmnt}/media/
 mount -o bind,rw $datadir/userdata/.cryptofs ${rootmnt}/media/cryptofs
 mount -o remount,bind,rw,nosuid,nodev $datadir/userdata/.cryptofs ${rootmnt}/media/cryptofs ||
     tell_kmsg "WARNING: /media/cryptofs stays without nosuid,nodev"
+# /media/developer: developer mode's installs (appinstalld's dev/install puts
+# its temp directory, apps and services there) and pmlogdaemon's devlog. It
+# used to be created on the rootfs when first needed, which a read-only rootfs
+# refuses, so it lives on the data partition like /var and /home; base-files
+# ships the mount point. Created on whichever boot first finds it missing, not
+# only the first boot, seeded with what the rootfs had there (an earlier,
+# writable image). Apps run from it, so it keeps exec.
+if [ -d ${rootmnt}/media/developer ]; then
+    if [ ! -d $datadir/developer ]; then
+        mkdir -p $datadir/developer
+        cp -a ${rootmnt}/media/developer/. $datadir/developer/ ||
+            tell_kmsg "WARNING: could not copy the rootfs's /media/developer to $datadir/developer"
+    fi
+    mount -o bind,rw $datadir/developer ${rootmnt}/media/developer
+    mount -o remount,bind,rw,nosuid,nodev $datadir/developer ${rootmnt}/media/developer ||
+        tell_kmsg "WARNING: /media/developer stays without nosuid,nodev"
+else
+    tell_kmsg "WARNING: the rootfs has no /media/developer; developer-mode installs will fail on a read-only rootfs"
+fi
 
 tell_kmsg "Switching to root filesystem"
 # Let the progress dumper stop: past this point the initramfs is gone and any
