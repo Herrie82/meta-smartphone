@@ -54,6 +54,10 @@ S = "${UNPACKDIR}/${BP}"
 #    the freeing thread. ofono frees from its main loop, so IRadio responses got stuck there
 #    and ofono saw no SIM or stayed "searching" on every boot checked; six boots with it
 #    registered on LTE.
+#  - qcrypto: keep a hash's state in its request, not in the tfm that every packet of an IPsec SA
+#    shares, and feed the engine a burst for a zero length hash. VoWiFi (ESP in an ESP tunnel)
+#    lost SHA operations and stalled calls; a test of concurrent AF_ALG hashes on one tfm got
+#    wrong digests and stuck requests before, none in 1.6 million checked results after.
 KERNEL_HAS_RENAMEAT2 = "1"
 # The 64-bit time clock calls (see halium-kernel-3.4.inc).
 KERNEL_ADD_CLOCK_TIME64 = "1"
@@ -63,7 +67,7 @@ do_configure:prepend() {
     cp -v -f ${S}/arch/arm/configs/lineageos_hammerhead_defconfig ${WORKDIR}/defconfig
 }
 
-SRCREV = "afb14b7a8ab1a7b7540d5fcdd1c82c801a9b3553"
+SRCREV = "06ec0a281df191d7ecfaa5fb7e4ab42b2311514f"
 
 LINUX_VERSION = "3.4.0"
 PV = "${LINUX_VERSION}+git"
