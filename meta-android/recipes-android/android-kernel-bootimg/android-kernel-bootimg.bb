@@ -16,7 +16,18 @@ do_install() {
     install -m 0644 ${DEPLOY_DIR_IMAGE}/${KERNEL_IMAGETYPE}.fastboot ${D}/${KERNEL_IMAGEDEST}/boot.img
 }
 
-pkg_postinst_ontarget:${PN} () {
+# Writes the boot partition only when the package is installed or upgraded on a
+# running device (opkg). In an image ($D set) there is nothing to do: the kernel
+# goes onto the boot partition while the device is flashed - the TWRP zip
+# (luneos-package, behind lk2nd where there is one), the fastboot package or the
+# Odin package - not at its first boot. Deferring it to first boot, as
+# pkg_postinst_ontarget did, also cannot work on a read-only rootfs: do_rootfs
+# refuses a package it cannot configure offline.
+pkg_postinst:${PN} () {
+    if [ -n "$D" ] ; then
+        exit 0
+    fi
+
     if [ ! -e /boot/boot.img ] ; then
         # if the boot image is not available here something went wrong and we don't
         # continue with anything that can be dangerous
