@@ -255,8 +255,9 @@ find_data_partition() {
 #
 # The same layout as on Halium, where the data directory is
 # /userdata/luneos-data: var, home, userdata (/media/internal, with .cryptofs in
-# it for /media/cryptofs), developer (/media/developer) and machine-id. Filled
-# from the rootfs on the first boot, bound over it on every boot.
+# it for /media/cryptofs), developer (/media/developer), persist (/persist,
+# where the rootfs has it) and machine-id. Filled from the rootfs on the first
+# boot, bound over it on every boot.
 setup_data_partition() {
 	datapart=$1
 	rfs=$2
@@ -314,6 +315,15 @@ setup_data_partition() {
 		mount -o bind,rw $datadir/developer $rfs/media/developer
 		mount -o remount,bind,rw,nosuid,nodev $datadir/developer $rfs/media/developer ||
 			info "WARNING: /media/developer stays without nosuid,nodev"
+	fi
+	# Per-device records the machine's own scripts keep (the PineTab2's WLAN
+	# MAC and BT address); a Halium device has a /persist partition for this.
+	# Only where the rootfs has the mount point, data only.
+	if [ -d $rfs/persist ]; then
+		mkdir -p $datadir/persist
+		mount -o bind,rw $datadir/persist $rfs/persist
+		mount -o remount,bind,rw,nosuid,nodev,noexec $datadir/persist $rfs/persist ||
+			info "WARNING: /persist stays without nosuid,nodev,noexec"
 	fi
 
 	setup_machine_id $datadir $rfs
