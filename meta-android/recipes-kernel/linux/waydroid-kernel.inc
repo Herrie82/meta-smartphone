@@ -55,6 +55,16 @@ waydroid_kernel_config() {
     # "RTNETLINK answers: Operation not supported".
     waydroid_kernel_conf VETH y
 
+    # The CHECKSUM iptables target. waydroid-net.sh start runs under set -e and
+    # its last rule is
+    #   iptables -t mangle -A POSTROUTING -o waydroid0 -p udp --dport 68 \
+    #       -j CHECKSUM --checksum-fill
+    # so without it the whole network setup aborts and the container never
+    # starts ("Command failed: ... waydroid-net.sh start"). Seen on sunfish,
+    # whose LineageOS config leaves it off; sargo's happens to have it. Needs
+    # IP_NF_MANGLE and NETFILTER_ADVANCED, which every Android kernel has.
+    waydroid_kernel_conf NETFILTER_XT_TARGET_CHECKSUM y
+
     # Overlays for /system and /vendor. Waydroid catches the mount failure and
     # disables the feature, so this degrades rather than breaks, but without it
     # nothing the user changes in the Android system image survives.
