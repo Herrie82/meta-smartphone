@@ -308,6 +308,13 @@ setup_usb_network() {
 	USB_NET="$NET"
 
 	for INTERFACE in usb0 rndis0 eth0 usb1; do
+		# Only a USB gadget's interface: an eth0 that is a real network card
+		# (the emulator's) would get this address and, worse, a DHCP server
+		# answering on whatever network it is attached to.
+		case "$(readlink -f /sys/class/net/$INTERFACE 2>/dev/null)" in
+		*/gadget*) ;;
+		*) continue ;;
+		esac
 		# try to setup interface. If it fails, try the next one.
 		ip address add "$IP" dev $INTERFACE || continue
 		# It succeeded, now bring it up and exit
