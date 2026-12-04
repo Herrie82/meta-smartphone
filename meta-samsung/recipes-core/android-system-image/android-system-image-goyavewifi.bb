@@ -7,14 +7,15 @@ require recipes-core/android-system-image/android-system-image-legacy-gsi.inc
 # inodes instead of 64. The vendor image below, made against 20261008-3, stays: a vendor image derived against
 # either GSI has the same contents (checked on the TouchPad).
 
-# The vendor image published with the GSI: goyavewifi-vendor-20261201-2.img in the halium-luneos-20261005 release,
-# the UNPACKDIR/vendor.img of a build of this recipe from the 20261201-2 device tarball below against GSI
-# 20261116-1. Against the previous goyavewifi-vendor-20261201.img (20261201-1 tarball) only gralloc.sc8830.so and
-# libdither.so differ, and the 25 libraries gralloc's libdither dependency brought along are gone (see below).
+# The vendor image published with the GSI: goyavewifi-vendor-20261204-1.img in the halium-luneos-20261005 release,
+# the UNPACKDIR/vendor.img of a build of this recipe from the 20261204-1 device tarball below against GSI
+# 20261116-1. Against the previous goyavewifi-vendor-20261201-2.img only etc/init/hw/init.sc8830.rc differs (see
+# below). goyavewifi-vendor-20261201-2.img had, against goyavewifi-vendor-20261201.img, only gralloc.sc8830.so and
+# libdither.so changed, and the 25 libraries gralloc's libdither dependency brought along gone.
 # Dated, so the older images in the release stay. The settings below stay as the record of how it was made; see
 # android-system-image-legacy-gsi.inc for how to make a new one.
-HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261201-2.img"
-HALIUM_LEGACY_VENDOR_SHA256 = "d193c8eac0c348a81cd84c615106c56cc21100fefbb18677b50bc0f0bac6aba9"
+HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261204-1.img"
+HALIUM_LEGACY_VENDOR_SHA256 = "742439aff4a11c78b562b451ad6fdfa10771ec98b5fac18e616ecb72e369998d"
 
 COMPATIBLE_MACHINE = "^goyavewifi$"
 
@@ -51,10 +52,16 @@ HALIUM_LEGACY_VNDK = "28"
 # symbol used. libdither links libandroid_runtime, which (through the GSI's Android 16 libmeminfo and
 # packages/modules/Connectivity's bpf/BpfUtils.h) made every EGL client abort in a static initializer, because the
 # GSI has no /system/etc/init/netbpfload.rc: the compositor, WebAppMgr, maliit-server and sam's QML apps (round-45
-# report, 29 Nov 2026). Published in the halium-luneos-20261116 release of webOS-ports/halium-images.
-GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261201-2-goyavewifi.tar.bz2"
+# report, 29 Nov 2026).
+#
+# 20261204-1, in scx35-common's init.sc8830.rc: media.swcodec is no longer stopped. It was stopped because it aborted
+# at every start with "gralloc-mapper is missing", which was the libdither chain above. But it hosts the Codec2
+# software store (android.hardware.media.c2@1.0::IComponentStore/software) that libdroidmedia waits for without a
+# limit, so with it stopped gst-plugin-scanner hung on gst-droid, and the compositor with it (round-46 report,
+# 3 Dec 2026). Published in the halium-luneos-20261116 release of webOS-ports/halium-images.
+GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261204-1-goyavewifi.tar.bz2"
 HALIUM_LEGACY_DEVICE_URL = "${GOYAVEWIFI_DEVICE_TARBALL}"
-HALIUM_LEGACY_DEVICE_SHA256 = "dbfaa87c27d508da72d0d751bcc8c6560752d5831868e60ca3c2165ed9d78f60"
+HALIUM_LEGACY_DEVICE_SHA256 = "7f3d0ee57fb6bfa255f3272b879354c731a289cf39b94be06f0e68a1727fd87e"
 
 # The board scripts of the boot ramdisk, which move to /vendor/etc/init/hw. init.sc8830.usb.rc is left out on
 # purpose: the container's init must not write the USB gadget the host's adbd owns. The ueventd rules become
