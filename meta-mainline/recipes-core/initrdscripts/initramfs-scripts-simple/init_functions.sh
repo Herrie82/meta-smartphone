@@ -164,7 +164,10 @@ mount_root_partition() {
 
 	# when booting with systemd-boot, it if possible to know from which partition the EFI binary was used.
 	# if available, use that to better guess where the rootfs partition should be
-	if grep -q efivarfs /proc/filesystems; then
+	# Only when booted through EFI: a kernel with efivarfs that was not (the
+	# emulator's BIOS boot) has no such variable, and on an empty name the
+	# ${efi_mmcblk::-2} below is an expansion error, which ends init.
+	if grep -q efivarfs /proc/filesystems && [ -d /sys/firmware/efi ]; then
 		mount -t efivarfs efivarfs /sys/firmware/efi/efivars
 		efi_partition=$(cat /sys/firmware/efi/efivars/LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f | tr -d '\x0-\x20' | tr A-Z a-z)
 		umount /sys/firmware/efi/efivars
@@ -173,7 +176,7 @@ mount_root_partition() {
 		# busybox's blkid doesn't output PARTUUID information
 		efi_mmcblk=$(/sbin/blkid.util-linux -c /dev/null -t "PARTUUID=$efi_partition" -o device)
 		info "Booting from: $efi_mmcblk (PARTUUID=$efi_partition)"
-		if [ -b ${efi_mmcblk::-2} ]; then
+		if [ -n "$efi_mmcblk" ] && [ -b "${efi_mmcblk::-2}" ]; then
 			info "Detected boot from $efi_mmcblk, using same MMC for rootfs !"
 			partname_detected=$(blkid -t LABEL=$partname -o device | grep ${efi_mmcblk::-2})
 			if [ -n "$partname_detected" ] ; then
