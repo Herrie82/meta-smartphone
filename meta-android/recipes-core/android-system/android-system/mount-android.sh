@@ -1106,11 +1106,16 @@ done
 #   SD2A.220601.002.B1 (Android 12): .text 0x60f10, file offset 0x61f10. The
 #     initramfs already loads a patched copy from vendor_boot; this covers
 #     the identical file in vendor_dlkm.
+# mali_kbase (Pixel 7, panther): the same function in Google's gs201 build,
+# the same bug (the task from get_pid_task() is dereferenced unchecked) and
+# the same fix, ldr w0,[x9] -> mov w0,#1 at gpu_dvfs_kctx_init+0x34.
+#   cp2a.260705.006 (Android 17): .text 0x6dfec, file offset 0xacd84
 #
 # Fields: file, sha256 before, file offset, 4 bytes (octal), sha256 after.
 VENDOR_DLKM_PATCHES="
 mali_kbase.ko 57bd8597509063c4c949f765a91f798b837840bd1db3e51cc7048e8ce1fe947f 641764 \040\000\200\122 32c1bf5cf14c3884692aff9f65d5b81fc175c008a9740e63cc59e3bb31516a6e
 mali_kbase.ko e7197872d06a1d0ddcf155ecca0704977f1ea6db73f76c76444e865005b338c1 401168 \040\000\200\122 a82e769772fe09a27448677633f490e0264201381bdcc71754d678477859db7e
+mali_kbase.ko bd66de67604175a9a166688ec6fb0b2076d2154d898e73c05db939d733899717 707972 \040\000\200\122 d17b4e3e38eab9acb046177505fb56c001d754772be291e02c7f77dedb1e5bf7
 "
 patch_vendor_dlkm_modules() {
     _pd=/vendor_dlkm/lib/modules
