@@ -38,8 +38,11 @@ Spreadtrum SC7730S) on Halium, built from the community sc8830 hybris-14.1 tree"
 # ->tmpfile(), and memfd_create() with sealing; the Bluetooth L2CAP shutdown fixes come from the l2cap-ports work.
 # Round 45 (1 Dec 2026): proc_fd_permission() for the whole thread group (upstream 96d0df79f264 + 54708d2858e7),
 # which WAM's GPU thread needs once WAM has dropped privileges.
+# Round 46 (4 Dec 2026): __ptrace_may_access() no longer denies the caller's own sub-threads (upstream 73af963f9f30,
+# 3.10.y 113e789acd34). Without it the /proc/self/fd readlink of a non-dumpable WAM still failed on its GPU thread
+# and WAM aborted with "gralloc-mapper is missing".
 # goyavewifi-STATUS.md says what each one fixes.
-SRCREV = "29da37ed1e063ad4e72c3d54cd9d2bc282deb6b8"
+SRCREV = "a8b4ca228e90721e64cf79eb68788b49cfd3b9d7"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=goyavewifi/3.10/hybris-14.1;protocol=https \
            file://lineage_goyavewifi_defconfig \
