@@ -23,6 +23,7 @@ SRC_URI = "git://github.com/webOS-ports/libhybris;branch=herrie/android16-tls;pr
     file://0003-hwcomposer-window-retry-gralloc-allocation-without-HW_FB.patch \
     file://0004-hwcomposer-window-allow-leaving-out-GRALLOC_USAGE_HW_FB.patch \
     file://0005-linker-fall-back-only-to-a-mounted-VNDK-APEX.patch \
+    file://0006-hwcomposer-window-ask-for-GRALLOC_USAGE_HW_RENDER.patch \
 "
 
 S = "${UNPACKDIR}/${BB_GIT_DEFAULT_DESTSUFFIX}/hybris"
