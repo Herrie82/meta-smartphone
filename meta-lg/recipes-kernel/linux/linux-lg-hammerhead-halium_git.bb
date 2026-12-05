@@ -67,6 +67,16 @@ do_configure:prepend() {
     cp -v -f ${S}/arch/arm/configs/lineageos_hammerhead_defconfig ${WORKDIR}/defconfig
 }
 
+# /dev/diag, for luneos-volte-qti: it keeps the LTE feature group indicators VoLTE needs in the
+# modem's EFS, which only diag reaches. DIAG_CHAR alone does not build on this tree (diagfwd.c
+# then has no diagfwd_connect(), which DIAG_OVER_USB provides); nothing turns on the USB diag
+# function, so the gadget is unchanged.
+do_configure:append() {
+    halium_kernel_conf DIAG_CHAR y
+    halium_kernel_conf DIAG_OVER_USB y
+    oe_runmake_call olddefconfig || oe_runmake oldnoconfig
+}
+
 SRCREV = "06ec0a281df191d7ecfaa5fb7e4ab42b2311514f"
 
 LINUX_VERSION = "3.4.0"
