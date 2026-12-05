@@ -1088,6 +1088,21 @@ for _p in vendor_dlkm odm; do
     fi
 done
 
+# No odm partition, but an odm folded into the vendor image: a ROM for a device
+# without an odm image gets the build system's default TARGET_COPY_OUT_ODM,
+# vendor/odm (the Sony loire phones under LineageOS 20, suzu, ship their camera
+# sensor libraries there), and stock Android's /odm is a symlink to it. The
+# GSI's /odm is a plain directory, so without this the container's /odm has no
+# lib and the camera stack, which dlopens /odm/lib/libmmcamera_<sensor>.so,
+# finds no sensors ("dlopen of libmmcamera_imx300.so failed"; 0 cameras).
+# Bound to the host /odm, which lxc-config passes on like a real partition.
+if ! mountpoint -q /odm && [ -d "$ANDROID_ROOT/vendor/odm" ] \
+   && [ -n "$(ls -A "$ANDROID_ROOT/vendor/odm" 2>/dev/null)" ]; then
+    mkdir -p /odm
+    mount --bind "$ANDROID_ROOT/vendor/odm" /odm \
+        && log "bound $ANDROID_ROOT/vendor/odm to /odm for the container"
+fi
+
 # --- known binary fixes to vendor_dlkm modules ------------------------------
 # Each tied to one exact vendor build by sha256: a patched copy is made in
 # /run, used only if it comes out as the expected sha256, and bound over the
