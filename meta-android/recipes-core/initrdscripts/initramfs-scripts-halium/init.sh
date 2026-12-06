@@ -2054,7 +2054,14 @@ fi
 # switch_root. For opkg, "mount -o remount,rw /" (no fstab line needed) makes
 # the root mount writable again.
 fstab_for_directory_root() {
-    [ -z "$_syspart" ] && [ -d "$imagefile" ] || return 0
+    # Not "$imagefile": mountroot has already moved /tmpmnt to ${rootmnt}/userdata,
+    # so /tmpmnt/halium-rootfs no longer exists here and the round-48 kit skipped
+    # this silently (SM-T113 round-48 report, 6 Dec 2026). identify_file_layout's
+    # "subdir" says the same and survives the move.
+    if [ -n "$_syspart" ] || [ "$file_layout" != subdir ]; then
+        tell_kmsg "fstab copy skipped (layout=$file_layout syspart=$_syspart)"
+        return 0
+    fi
     grep -qE '^[^#[:space:]]+[[:space:]]+/[[:space:]]+[^[:space:]]+[[:space:]]+([^[:space:]]*,)?ro(,[^[:space:]]*)?[[:space:]]' \
         ${rootmnt}/etc/fstab 2>/dev/null || return 0
     mkdir -p /fstab-store
