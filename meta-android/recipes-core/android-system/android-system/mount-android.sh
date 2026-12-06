@@ -175,10 +175,19 @@ if [ -e /dev/mapper/dynpart-vendor ] || [ -e "/dev/mapper/dynpart-vendor$ab_slot
 elif ! command -v parse-android-dynparts >/dev/null 2>&1; then
     log "parse-android-dynparts missing; cannot map dynamic partitions"
 else
+    # Each A/B slot has its own copy of the metadata, and after an OTA they
+    # differ: slot a's copy still places the _b partitions where they were
+    # before the update. Read the copy of the slot that booted, as Android's
+    # first-stage init does. Without it, a Pixel 7 updated into slot b mapped
+    # dynpart-vendor_b onto old extents, no filesystem mounted there, and the
+    # container's init aborted without a vendor (5 Dec 2026).
+    slot_opt=
+    [ -n "$ab_slot_suffix" ] && slot_opt="--slot=$ab_slot_suffix"
     for meta in super "system$ab_slot_suffix" system; do
         metadev=$(find_partition_path "$meta")
         [ -e "$metadev" ] || continue
-        table=$(parse-android-dynparts "$metadev" 2>/dev/null) || continue
+        # shellcheck disable=SC2086 # slot_opt is one word or nothing
+        table=$(parse-android-dynparts $slot_opt "$metadev" 2>/dev/null) || continue
         [ -n "$table" ] || continue
         if dmsetup create --concise "$table"; then
             # The /dev/mapper/dynpart-* nodes are created asynchronously by
@@ -187,7 +196,8 @@ else
             # creates them synchronously, settle covers the by-label links.
             dmsetup mknodes
             udevadm settle --timeout=10 2>/dev/null
-            log "mapped dynamic partitions from $metadev"
+            log "mapped dynamic partitions from $metadev${ab_slot_suffix:+ (metadata of slot $ab_slot_suffix)}:" \
+                "$(echo "$table" | tr ';' '\n' | cut -d, -f1 | sed 's/^dynpart-//' | tr '\n' ' ')"
         else
             log "WARNING: found LP metadata on $metadev but dmsetup failed"
         fi
