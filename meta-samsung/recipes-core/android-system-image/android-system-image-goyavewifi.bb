@@ -7,15 +7,16 @@ require recipes-core/android-system-image/android-system-image-legacy-gsi.inc
 # inodes instead of 64. The vendor image below, made against 20261008-3, stays: a vendor image derived against
 # either GSI has the same contents (checked on the TouchPad).
 
-# The vendor image published with the GSI: goyavewifi-vendor-20261204-1.img in the halium-luneos-20261005 release,
-# the UNPACKDIR/vendor.img of a build of this recipe from the 20261204-1 device tarball below against GSI
-# 20261116-1. Against the previous goyavewifi-vendor-20261201-2.img only etc/init/hw/init.sc8830.rc differs (see
-# below). goyavewifi-vendor-20261201-2.img had, against goyavewifi-vendor-20261201.img, only gralloc.sc8830.so and
+# The vendor image published with the GSI: goyavewifi-vendor-20261206-1.img in the halium-luneos-20261005 release,
+# the UNPACKDIR/vendor.img of a build of this recipe from the 20261206-1 device tarball below against GSI
+# 20261116-1. Against the previous goyavewifi-vendor-20261204-1.img only lib/libmorpho_easy_hdr.so differs (see
+# below). goyavewifi-vendor-20261204-1.img had, against goyavewifi-vendor-20261201-2.img, only
+# etc/init/hw/init.sc8830.rc changed. goyavewifi-vendor-20261201-2.img had, against goyavewifi-vendor-20261201.img, only gralloc.sc8830.so and
 # libdither.so changed, and the 25 libraries gralloc's libdither dependency brought along gone.
 # Dated, so the older images in the release stay. The settings below stay as the record of how it was made; see
 # android-system-image-legacy-gsi.inc for how to make a new one.
-HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261204-1.img"
-HALIUM_LEGACY_VENDOR_SHA256 = "742439aff4a11c78b562b451ad6fdfa10771ec98b5fac18e616ecb72e369998d"
+HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261206-1.img"
+HALIUM_LEGACY_VENDOR_SHA256 = "cefb9b6ad6a5c3a8e3e347b967b2fef8df19e4be8a8f1c700f825ff4caa0a795"
 
 COMPATIBLE_MACHINE = "^goyavewifi$"
 
@@ -58,10 +59,18 @@ HALIUM_LEGACY_VNDK = "28"
 # at every start with "gralloc-mapper is missing", which was the libdither chain above. But it hosts the Codec2
 # software store (android.hardware.media.c2@1.0::IComponentStore/software) that libdroidmedia waits for without a
 # limit, so with it stopped gst-plugin-scanner hung on gst-droid, and the compositor with it (round-46 report,
-# 3 Dec 2026). Published in the halium-luneos-20261116 release of webOS-ports/halium-images.
-GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261204-1-goyavewifi.tar.bz2"
+# 3 Dec 2026).
+#
+# 20261206-1, the vendor blob vendor/lib/libmorpho_easy_hdr.so without its one text relocation: the literal of
+# the old NDK crtbegin_so __on_dlclose stub (0x4384, &__dso_handle) is now loaded PC-relative, the
+# R_ARM_RELATIVE entry is R_ARM_NONE and DT_TEXTREL is DT_DEBUG (8 bytes changed). The Android 16 linker refuses a library with text relocations, so
+# camera.sc8830.so, which needs this one for HDR_Function, did not load and the camera provider exited every
+# 2.5 s (round-47 report, 5 Dec 2026). The SPRD OMX software decoders (libomx_aacdec_sprd, libomx_avcdec_sw_sprd,
+# libomx_mp3dec_sprd) have text relocations too, 7 to 25 each in hand-written tables, and stay as they are.
+# Published in the halium-luneos-20261116 release of webOS-ports/halium-images.
+GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261206-1-goyavewifi.tar.bz2"
 HALIUM_LEGACY_DEVICE_URL = "${GOYAVEWIFI_DEVICE_TARBALL}"
-HALIUM_LEGACY_DEVICE_SHA256 = "7f3d0ee57fb6bfa255f3272b879354c731a289cf39b94be06f0e68a1727fd87e"
+HALIUM_LEGACY_DEVICE_SHA256 = "3db31a76847dcb3f69e8d38024eada003a5058d833adbce408d89ba68c8a2756"
 
 # The board scripts of the boot ramdisk, which move to /vendor/etc/init/hw. init.sc8830.usb.rc is left out on
 # purpose: the container's init must not write the USB gadget the host's adbd owns. The ueventd rules become
