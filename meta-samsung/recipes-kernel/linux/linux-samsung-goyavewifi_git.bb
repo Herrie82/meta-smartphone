@@ -41,8 +41,10 @@ Spreadtrum SC7730S) on Halium, built from the community sc8830 hybris-14.1 tree"
 # Round 46 (4 Dec 2026): __ptrace_may_access() no longer denies the caller's own sub-threads (upstream 73af963f9f30,
 # 3.10.y 113e789acd34). Without it the /proc/self/fd readlink of a non-dumpable WAM still failed on its GPU thread
 # and WAM aborted with "gralloc-mapper is missing".
+# Round 48 (6 Dec 2026): sprd_sensor's SENSOR_POWER_CFG_T carries the HAL's i2c_addr byte, so SENSOR_IO_POWER_CFG
+# is the HAL's 0x44-byte number and the camera sensor gets powered on; unknown commands return -ENOTTY.
 # goyavewifi-STATUS.md says what each one fixes.
-SRCREV = "a8b4ca228e90721e64cf79eb68788b49cfd3b9d7"
+SRCREV = "078437df6895a7208d35f8059a9286b6d0a3c24f"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=goyavewifi/3.10/hybris-14.1;protocol=https \
            file://lineage_goyavewifi_defconfig \
