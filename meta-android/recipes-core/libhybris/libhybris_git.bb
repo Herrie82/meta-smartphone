@@ -14,7 +14,7 @@ LIC_FILES_CHKSUM = "file://../LICENSE.Apache2;md5=3b83ef96387f14655fc854ddc3c6bd
 # vendor blobs from Android 9 to 16 sit on top of it, in the same branch.
 SRCREV = "92b4e618cef0b26f38226d1ed00f8a18f853fa03"
 PV = "0.1.0+git"
-PR = "r14"
+PR = "r15"
 PE = "1"
 
 SRC_URI = "git://github.com/webOS-ports/libhybris;branch=herrie/android16-tls;protocol=https \
@@ -79,8 +79,17 @@ EXTRA_OECONF = "--with-android-headers=${STAGING_INCDIR}/android --enable-mali-q
 # gralloc-mapper is missing" and an abort, leaving the boot logo on screen
 # (6 Dec 2026). configure's own default for Android 7+, with the vendor's hw
 # directory added last, so it is only searched when nothing else has the name.
+#
+# First of all comes luneos-device-config's hybris-first directory: links to
+# the vendor's copies of the libraries an adaptation names in
+# deviceinfo_hybris_vendor_first (generators/06-hybris-vendor-first), for a
+# vendor newer than the GSI. The Pixel 7's Android 17 mapper.pixel.so and
+# libGLES_mali.so need symbols the Halium 16 GSI's libc++.so and
+# libdmabufheap.so lack, and with one namespace the first copy of a soname
+# wins. On every other device the directory does not exist, and the linker
+# drops a missing directory from the path at start, silently.
 HYBRIS_LIBDIR = "${@'lib64' if d.getVar('SITEINFO_BITS') == '64' else 'lib'}"
-EXTRA_OECONF += "--with-default-hybris-ld-library-path=/system/${HYBRIS_LIBDIR}:/odm/${HYBRIS_LIBDIR}:/vendor/${HYBRIS_LIBDIR}:/vendor/${HYBRIS_LIBDIR}/hw"
+EXTRA_OECONF += "--with-default-hybris-ld-library-path=/run/luneos-device/gen/hybris-first/${HYBRIS_LIBDIR}:/system/${HYBRIS_LIBDIR}:/odm/${HYBRIS_LIBDIR}:/vendor/${HYBRIS_LIBDIR}:/vendor/${HYBRIS_LIBDIR}/hw"
 
 # If you want to enable debugging/tracing functionality add the following to a bbappend
 # EXTRA_OECONF += "--enable-debug --enable-trace"
