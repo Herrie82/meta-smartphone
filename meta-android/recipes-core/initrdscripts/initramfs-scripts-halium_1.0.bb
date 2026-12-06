@@ -24,6 +24,7 @@ SRC_URI += " \
   file://0004-halium-bind-cache-when-the-mountpoint-exists-unmounted.patch \
   file://0005-halium-leave-charger-mode-boots-to-the-distro.patch \
   file://0006-halium-check-a-journal-less-userdata-in-full-add-the.patch \
+  file://0007-halium-make-a-directory-rootfs-read-only-by-its-own-.patch \
   file://functions \
   file://pkvm-modprobe \
 "

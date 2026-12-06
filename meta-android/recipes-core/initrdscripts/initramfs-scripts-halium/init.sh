@@ -884,6 +884,15 @@ process_bind_mounts() {
     if [ ! -e $datadir/.firstboot_done ] ; then
         tell_kmsg "First boot detected: binding /var and /home to a read-write copy"
         
+        # Keep the computers adb was allowed for. Every install from the
+        # recovery zip is a first boot (webos_deploy.sh removes .firstboot_done),
+        # so /var is rebuilt and adb_keys went with it. adbd then refused the
+        # computer, with no screen yet to ask on (SM-T113 round-46 and -47
+        # reports).
+        if [ -s $datadir/var/lib/adbd/adb_keys ]; then
+            cp -p $datadir/var/lib/adbd/adb_keys /adb_keys.keep
+        fi
+
         echo "var/lib/lxc/android" > /to_exclude.txt
         for dir in var home ; do
             rm -rf $datadir/$dir
@@ -895,6 +904,12 @@ process_bind_mounts() {
             # cp -ra ${rootmnt}/$dir/* $datadir/$dir
         done
         rm /to_exclude.txt
+        if [ -e /adb_keys.keep ]; then
+            mkdir -p $datadir/var/lib/adbd
+            cp -p /adb_keys.keep $datadir/var/lib/adbd/adb_keys &&
+                tell_kmsg "kept the adb keys of the previous install"
+            rm -f /adb_keys.keep
+        fi
 
         mkdir -p $datadir/userdata
         # Copy initial media to userdata
@@ -2022,6 +2037,40 @@ if [ -d ${rootmnt}/media/developer ]; then
 else
     tell_kmsg "WARNING: the rootfs has no /media/developer; developer-mode installs will fail on a read-only rootfs"
 fi
+
+# A rootfs unpacked into a directory on userdata (/data/halium-rootfs, what the
+# recovery zip installs) is a bind mount, which mountroot made read-only for
+# this mount alone (remount,bind,ro, 0007). The image's fstab asks for "/"
+# read-only, and systemd-remount-fs carries that out as a plain remount, which
+# changes the filesystem: all of userdata went read-only, /var with it,
+# lxc-start could not open its log and the Android container never started
+# (SM-T113 round-47 report, 5 Dec 2026). So, for a directory root only, put a
+# copy of the fstab without the "/" line in front: systemd-remount-fs then
+# leaves / as mountroot made it (systemd 257 remounts / only for an fstab line
+# or for systemd-gpt-auto-generator's SYSTEMD_REMOUNT_ROOT_RW, which needs a
+# GPT root partition). A "bind,ro" line does not work: util-linux drops "bind"
+# from fstab options on a remount, and the filesystem went read-only all the
+# same. The copy lives on a small tmpfs, which the bind keeps alive after
+# switch_root. For opkg, "mount -o remount,rw /" (no fstab line needed) makes
+# the root mount writable again.
+fstab_for_directory_root() {
+    [ -z "$_syspart" ] && [ -d "$imagefile" ] || return 0
+    grep -qE '^[^#[:space:]]+[[:space:]]+/[[:space:]]+[^[:space:]]+[[:space:]]+([^[:space:]]*,)?ro(,[^[:space:]]*)?[[:space:]]' \
+        ${rootmnt}/etc/fstab 2>/dev/null || return 0
+    mkdir -p /fstab-store
+    if ! mount -t tmpfs -o size=64k,mode=0755 fstab-store /fstab-store; then
+        tell_kmsg "WARNING: no tmpfs for the fstab copy; systemd will make userdata read-only"
+        return 0
+    fi
+    sed -E '/^[^#[:space:]]+[[:space:]]+\/[[:space:]]/d' ${rootmnt}/etc/fstab > /fstab-store/fstab
+    chmod 0644 /fstab-store/fstab
+    if mount -o bind /fstab-store/fstab ${rootmnt}/etc/fstab; then
+        tell_kmsg "directory rootfs: / is read-only by its own mount, userdata stays writable"
+    else
+        tell_kmsg "WARNING: could not put the fstab copy in place; systemd will make userdata read-only"
+    fi
+}
+fstab_for_directory_root
 
 tell_kmsg "Switching to root filesystem"
 # Let the progress dumper stop: past this point the initramfs is gone and any
