@@ -21,7 +21,10 @@ do_install[depends] += "linux-halium-gki:do_deploy"
 
 do_install() {
     install -d ${D}${libdir}/luneos-gki-modules
-    install -m 0644 ${DEPLOY_DIR_IMAGE}/modules/hci_vhci.ko ${D}${libdir}/luneos-gki-modules/hci_vhci.ko
+    # Debug info off (it names the build tree): symbols, .modinfo and the
+    # __versions CRCs stay, as when OE strips a kernel module.
+    ${STRIP} --strip-debug -o ${D}${libdir}/luneos-gki-modules/hci_vhci.ko ${DEPLOY_DIR_IMAGE}/modules/hci_vhci.ko
+    chmod 0644 ${D}${libdir}/luneos-gki-modules/hci_vhci.ko
     install -d ${D}${libexecdir}
     install -m 0755 ${UNPACKDIR}/gki-hci-vhci-load ${D}${libexecdir}/gki-hci-vhci-load
     install -d ${D}${systemd_system_unitdir}/bluebinder.service.d
@@ -29,7 +32,7 @@ do_install() {
     install -m 0644 ${UNPACKDIR}/10-gki-hci-vhci.conf ${D}${systemd_system_unitdir}/bluebinder.service.d/
 }
 
-# A kernel module, not a userspace binary: keep it as the kernel build made it.
+# Stripped above; the packaging step would split it into a -dbg package.
 INHIBIT_PACKAGE_STRIP = "1"
 INHIBIT_PACKAGE_DEBUG_SPLIT = "1"
 
