@@ -5,12 +5,30 @@ and our plain ALSA sink does not; palm-policy already connects voipcall/webcall 
 luna-send prints only to a terminal, so it runs under a pty."""
 import json, os, pty, subprocess, sys, time
 
+SINK = 'pcm_output'
 ROUTE = os.environ.get('CALL_ROUTE', '/usr/sbin/talkman-call-route')
 
 def log(*a):
     print('callrouted:', *a, flush=True)
 
+def sink_volume():
+    try:
+        out = subprocess.run(['pactl', 'get-sink-volume', SINK], capture_output=True, text=True).stdout
+        return out.split('/')[1].strip() if '/' in out else None
+    except OSError:
+        return None
+
+def set_sink_volume(v):
+    subprocess.call(['pactl', 'set-sink-volume', SINK, v])
+
+# audiod sets the sink's volume to the master (media) volume, and the call's
+# volume only scales the call stream inside it: a call at full volume was no
+# louder than the media volume allowed. In a call the sink goes to 100% so the
+# call volume alone decides, and back to what it was after.
+saved_volume = None
+
 def watch():
+    global saved_volume
     pid, fd = pty.fork()
     if pid == 0:
         os.execvp('luna-send', ['luna-send', '-i', 'luna://com.palm.audio/getStatus', '{"subscribe":true}'])
@@ -42,6 +60,12 @@ def watch():
             if mode != applied:
                 log('inCall=%s speakerMode=%s headset=%s -> %s' % (st.get('inCall'), st.get('speakerMode'),
                                                                     st.get('headset'), mode))
+                if mode != 'media' and saved_volume is None:
+                    saved_volume = sink_volume()
+                    set_sink_volume('100%')
+                elif mode == 'media' and saved_volume is not None:
+                    set_sink_volume(saved_volume)
+                    saved_volume = None
                 subprocess.call([ROUTE, mode])
                 applied = mode
     os.waitpid(pid, 0)
