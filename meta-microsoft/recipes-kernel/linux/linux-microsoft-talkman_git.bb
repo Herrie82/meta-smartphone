@@ -49,6 +49,8 @@ SRC_URI += " \
     file://0019-usb-dwc3-qcom-legacy-set-up-the-MSM8994-MSM8992-HS-P.patch \
     file://0020-arm64-dts-qcom-msm8994-add-the-TCSR-syscon.patch \
     file://0021-arm64-dts-qcom-msm8992-talkman-let-the-kernel-set-up.patch \
+    file://0022-net-ipa2-lite-IPv6-catch-all-filter-rule-on-the-WAN-route.patch \
+    file://0023-iommu-qcom-msm8994-gpu-no-tbu-clock-before-gx.patch \
 "
 
 KBUILD_DEFCONFIG = ""
