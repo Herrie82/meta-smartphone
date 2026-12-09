@@ -35,8 +35,9 @@ Results in `tmp/deploy/images/talkman/`:
 | `talkman-boot-talkman.ext2` | the boot partition: ext2 labeled `luneos-boot`, with `extlinux/extlinux.conf`, `Image.gz`, `talkman.dtb`, `initramfs.cpio.gz` |
 | `luneos-dev-image-talkman.rootfs.ext4.gz` | the root filesystem: ext4 labeled `luneos-root` |
 
-The device firmware (Wi-Fi, Bluetooth, ADSP, modem) is not redistributable and is not fetched by the build yet:
-`TALKMAN_FIRMWARE` in `local.conf` points to a tarball taken from your own phone. TODO: fetch/extract recipe.
+The device firmware (modem, ADSP, Adreno, Wi-Fi, Bluetooth) is that of an RM-1105, fetched from
+https://github.com/Starkka15/talkman-firmware as firmware-lg-hammerhead fetches its own. For another variant,
+`TALKMAN_FIRMWARE` in `local.conf` can point to a tarball of the phone's own firmware (paths as under /lib/firmware).
 
 ## Installing
 
@@ -210,5 +211,5 @@ footprint.
 | Audio | works | rear speaker, earpiece and bottom microphone (WCD9330 on SLIMbus, kernel patches 0029-0031); talkman-callrouted switches the route for calls. Headset, Bluetooth audio not yet tested; the rear microphone (DMIC3) is quiet |
 | Vibration | works | PMI8994 haptics, ERM motor (kernel patches 0024-0028) |
 | Sensors | load | accelerometer, gyroscope, magnetometer, light, proximity, orientation, compass all load in sensorfwd |
-| Bluetooth | powers on | firmware loads, adapter powers on when enabled; pairing not yet tested |
+| Bluetooth | works | headphones pair and play media; calls over Bluetooth (HFP) not done yet |
 | GPS, cameras | not started | GPS is in the modem (QMI LOC); the cameras have no driver or device tree nodes yet |
