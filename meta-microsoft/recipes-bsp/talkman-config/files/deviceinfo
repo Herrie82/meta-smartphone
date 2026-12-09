@@ -8,3 +8,8 @@ deviceinfo_display_dpi="565"
 
 # 1440 / 3.2 = 450 CSS pixels, the canvas width sargo uses (1080 / 2.4).
 deviceinfo_device_pixel_ratio="3.2"
+
+# The modem does no IMS the host can use but gives it the LTE IMS PDN: luneos-imsd
+# registers over it (VoLTE on AT&T, which has no circuit-switched network). No VoWiFi.
+deviceinfo_ims_userspace="true"
+deviceinfo_vowifi_imsd_args="--lte --voice --no-sms"
