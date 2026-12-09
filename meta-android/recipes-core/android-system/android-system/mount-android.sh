@@ -408,6 +408,15 @@ fi
 # vendor ELF's DT_NEEDED found libcamera_metadata.so the only such library.
 # Add others with LUNEOS_VENDOR_LLNDK_EXTRA="libfoo.so ..."; LUNEOS_VENDOR_LLNDK=0
 # turns this off.
+#
+# The vendor's APEXes count as users too. A Pixel ships its camera HAL and face
+# HAL as vendor APEXes (/vendor/apex/*.apex), and on panther (Android 17,
+# cp2a) those are the only files that need libcamera_metadata.so, so with
+# vendor/bin and vendor/lib* alone the check found no user and added nothing:
+# camera provider and face HAL each failed to link and restarted every 5 s
+# (8 Dec 2026). An .apex is a zip with its ext4 payload stored uncompressed, so
+# the name shows up in a plain grep of the file. A compressed .capex hides it;
+# such a vendor needs LUNEOS_VENDOR_LLNDK_EXTRA.
 if [ "${LUNEOS_VENDOR_LLNDK:-1}" = 1 ]; then
     llndk=$ANDROID_ROOT/system/etc/llndk.libraries.txt
     lcpb=$ANDROID_ROOT/system/etc/linker.config.pb
@@ -423,7 +432,8 @@ if [ "${LUNEOS_VENDOR_LLNDK:-1}" = 1 ]; then
             done
             [ "$in_vendor" = 0 ] || continue
             grep -qrsF "$so" "$ANDROID_ROOT/vendor/bin/hw" "$ANDROID_ROOT/vendor/lib/hw" \
-                "$ANDROID_ROOT/vendor/lib64/hw" "$ANDROID_ROOT/vendor/lib" "$ANDROID_ROOT/vendor/lib64" || continue
+                "$ANDROID_ROOT/vendor/lib64/hw" "$ANDROID_ROOT/vendor/lib" "$ANDROID_ROOT/vendor/lib64" \
+                "$ANDROID_ROOT/vendor/apex" || continue
             llndk_add="$llndk_add $so"
         done
     fi
