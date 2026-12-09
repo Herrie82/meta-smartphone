@@ -25,13 +25,15 @@ SRC_URI = " \
     file://61-talkman-modem-recover.rules \
     file://qmisend.c \
     file://qmuxcmd.c \
+    file://modem-netreg-watch.sh \
+    file://modem-netreg-watch.service \
 "
 
 S = "${UNPACKDIR}"
 
 inherit systemd
 
-SYSTEMD_SERVICE:${PN} = "talkman-modem-fs.service modem-setup.service"
+SYSTEMD_SERVICE:${PN} = "talkman-modem-fs.service modem-setup.service modem-netreg-watch.service"
 SYSTEMD_AUTO_ENABLE = "enable"
 
 do_compile() {
@@ -41,13 +43,14 @@ do_compile() {
 
 do_install() {
     install -d ${D}${sbindir}
-    for f in talkman-modem-fs.sh modem-up.sh modem-sim.sh modem-setup.sh modem-dpm.sh modem-recover.sh; do
+    for f in talkman-modem-fs.sh modem-up.sh modem-sim.sh modem-setup.sh modem-dpm.sh modem-recover.sh modem-netreg-watch.sh; do
         install -m 0755 ${S}/$f ${D}${sbindir}/$f
     done
     install -m 0755 qmisend qmuxcmd ${D}${sbindir}/
 
     install -D -m 0644 ${S}/talkman-modem-fs.service ${D}${systemd_system_unitdir}/talkman-modem-fs.service
     install -D -m 0644 ${S}/modem-setup.service ${D}${systemd_system_unitdir}/modem-setup.service
+    install -D -m 0644 ${S}/modem-netreg-watch.service ${D}${systemd_system_unitdir}/modem-netreg-watch.service
     install -D -m 0644 ${S}/rmtfs-talkman.conf ${D}${systemd_system_unitdir}/rmtfs.service.d/talkman.conf
     install -D -m 0644 ${S}/ofono-talkman.conf ${D}${systemd_system_unitdir}/ofono.service.d/talkman.conf
     install -D -m 0644 ${S}/60-talkman-ofono.rules ${D}${nonarch_base_libdir}/udev/rules.d/60-talkman-ofono.rules
@@ -58,4 +61,4 @@ do_install() {
 
 FILES:${PN} += "${systemd_system_unitdir} ${nonarch_base_libdir}/udev/rules.d"
 
-RDEPENDS:${PN} = "rmtfs qrtr ofono libqmi connman-client"
+RDEPENDS:${PN} = "rmtfs qrtr ofono libqmi connman-client dbus"
