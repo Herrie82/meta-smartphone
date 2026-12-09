@@ -199,15 +199,16 @@ footprint.
 | Boot from SD | works | lk2nd lk1st with SD support, extlinux |
 | USB networking | works | needs recipe patches 0019-0021: the kernel sets up the HS PHY itself |
 | Display panel | works | AMS5208R08 dual-DSI command mode |
-| GPU (Adreno 418) / UI | works | Mesa patch in recipes-graphics; qtbase needs `kms gbm` for talkman (meta-luneos) |
+| GPU (Adreno 418) / UI | works | Mesa patch in recipes-graphics |
 | Charging | works | qcom-smbchg |
 | Wi-Fi | works | connects on the recipe build |
-| Modem | registers | AT&T LTE; needs `ofono-conf/talkman/environment.conf` (no `OFONO_RIL_DEVICE`) in meta-luneos, or the UI watches a dead ril_0 modem |
-| SMS | works | sending tested over LTE; receiving not yet tested |
+| Modem | registers | AT&T LTE; `ofono-conf/talkman/environment.conf` (dynamic-layers/meta-luneos) leaves `OFONO_RIL_DEVICE` unset, or the UI watches a dead ril_0 modem; modem-netreg-watch kicks a first network search that ends in no service |
+| SMS / MMS | works | SMS sent over LTE; MMS received once the AT&T MMS context (APN nxtgenphone) exists; sending MMS not yet tested |
 | Mobile data | works | LTE, rmnet1, connects on its own at boot; needs oFono patch 0204 (meta-luneos) and the talkman ofono drop-in that skips msm-modem-uim-selection.sh |
 | Modem crash recovery | works | the kernel restarts the modem; modem-recover.service (started by udev) reopens its QMI channel, redoes the SIM steps and restarts oFono: data back in about 25 s |
-| Voice calls | need VoLTE | AT&T has no 3G fallback; the network rejects the call without IMS |
-| Audio | works | speaker plays (boot chime); earpiece, headset and microphone not yet tested |
+| Voice calls | work (VoLTE) | luneos-imsd registers over the LTE IMS PDN and oFono's "imsd" voicecall driver puts its calls in the phone app: placing, answering, hanging up and speakerphone tested on AT&T; the local ringback and keypad tones are in but not yet confirmed by ear. Needs the meta-luneos oFono and luneos-imsd patches |
+| Audio | works | rear speaker, earpiece and bottom microphone (WCD9330 on SLIMbus, kernel patches 0029-0031); talkman-callrouted switches the route for calls. Headset, Bluetooth audio not yet tested; the rear microphone (DMIC3) is quiet |
+| Vibration | works | PMI8994 haptics, ERM motor (kernel patches 0024-0028) |
 | Sensors | load | accelerometer, gyroscope, magnetometer, light, proximity, orientation, compass all load in sensorfwd |
 | Bluetooth | powers on | firmware loads, adapter powers on when enabled; pairing not yet tested |
-| VoLTE, GPS, cameras | in progress | |
+| GPS, cameras | not started | GPS is in the modem (QMI LOC); the cameras have no driver or device tree nodes yet |
