@@ -51,6 +51,11 @@ SRC_URI += " \
     file://0021-arm64-dts-qcom-msm8992-talkman-let-the-kernel-set-up.patch \
     file://0022-net-ipa2-lite-IPv6-catch-all-filter-rule-on-the-WAN-route.patch \
     file://0023-iommu-qcom-msm8994-gpu-no-tbu-clock-before-gx.patch \
+    file://0024-Input-add-Qualcomm-SPMI-haptics-driver.patch \
+    file://0025-Input-qcom-spmi-haptics-PMI8994-ERM-actuators-and-vm.patch \
+    file://0026-dt-bindings-input-Qualcomm-PMI8998-PMI8994-haptics.patch \
+    file://0027-arm64-dts-qcom-pmi8994-add-the-haptics-block.patch \
+    file://0028-arm64-dts-qcom-msm8992-talkman-enable-the-vibration-.patch \
 "
 
 KBUILD_DEFCONFIG = ""
