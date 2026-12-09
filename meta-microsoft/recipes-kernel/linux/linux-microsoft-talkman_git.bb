@@ -56,6 +56,9 @@ SRC_URI += " \
     file://0026-dt-bindings-input-Qualcomm-PMI8998-PMI8994-haptics.patch \
     file://0027-arm64-dts-qcom-pmi8994-add-the-haptics-block.patch \
     file://0028-arm64-dts-qcom-msm8992-talkman-enable-the-vibration-.patch \
+    file://0029-ASoC-codecs-wcd9330-earpiece-DMIC-capture-and-TomTom.patch \
+    file://0030-ASoC-qcom-msm8994-SLIMBUS_0_TX-capture-and-a-mono-ea.patch \
+    file://0031-arm64-dts-qcom-msm8992-talkman-SLIMbus-WCD9330-codec.patch \
 "
 
 KBUILD_DEFCONFIG = ""
