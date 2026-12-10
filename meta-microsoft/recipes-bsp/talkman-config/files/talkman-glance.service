@@ -1,0 +1,13 @@
+[Unit]
+Description=Lumia 950: glance screen brightness and display-aware CPU/GPU clock floors
+# Restarted with the display manager: a status subscription does not survive its restart.
+BindsTo=luna-displaymanager.service
+After=luna-displaymanager.service
+
+[Service]
+ExecStart=/usr/sbin/talkman-glance
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=luna-displaymanager.service

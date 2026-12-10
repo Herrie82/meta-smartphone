@@ -2,7 +2,7 @@ SUMMARY = "Lumia 950 (talkman) device configuration"
 DESCRIPTION = "LuneOS adaptation data, sensor mapping, factory Wi-Fi and Bluetooth \
 addresses (read from the DPP partition, read-only), the sound card bring-up and \
 mixer state, call audio routing (earpiece, speaker, microphones) and the \
-vibration motor's device node."
+vibration motor's device node, the glance screen's panel brightness and the USB charging limit."
 LICENSE = "GPL-3.0-or-later"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/GPL-3.0-or-later;md5=1c76c4cc354acaac30ed4d5eefea7245"
 
@@ -29,12 +29,17 @@ SRC_URI = " \
     file://talkman-callrouted.service \
     file://90-talkman-vibrator.rules \
     file://luna-haptics-talkman.conf \
+    file://talkman-glance \
+    file://talkman-glance.service \
+    file://90-talkman-usb-charging.rules \
+    file://talkman-usb-current \
+    file://talkman-usb-dhcp.service \
 "
 
 S = "${UNPACKDIR}"
 
 inherit systemd
-SYSTEMD_SERVICE:${PN} = "talkman-growfs.service talkman-audio.service talkman-callrouted.service"
+SYSTEMD_SERVICE:${PN} = "talkman-growfs.service talkman-audio.service talkman-callrouted.service talkman-glance.service talkman-usb-dhcp.service"
 
 do_compile() {
     ${CC} ${CFLAGS} ${LDFLAGS} -o bt-public-addr ${S}/bt-public-addr.c
@@ -61,6 +66,11 @@ do_install() {
     install -D -m 0644 ${S}/talkman-callrouted.service ${D}${systemd_system_unitdir}/talkman-callrouted.service
     install -D -m 0644 ${S}/90-talkman-vibrator.rules ${D}${nonarch_base_libdir}/udev/rules.d/90-talkman-vibrator.rules
     install -D -m 0644 ${S}/luna-haptics-talkman.conf ${D}${systemd_system_unitdir}/luna-haptics.service.d/talkman.conf
+    install -D -m 0755 ${S}/talkman-glance ${D}${sbindir}/talkman-glance
+    install -D -m 0644 ${S}/talkman-glance.service ${D}${systemd_system_unitdir}/talkman-glance.service
+    install -D -m 0644 ${S}/90-talkman-usb-charging.rules ${D}${nonarch_base_libdir}/udev/rules.d/90-talkman-usb-charging.rules
+    install -D -m 0755 ${S}/talkman-usb-current ${D}${sbindir}/talkman-usb-current
+    install -D -m 0644 ${S}/talkman-usb-dhcp.service ${D}${systemd_system_unitdir}/talkman-usb-dhcp.service
 }
 
 FILES:${PN} += " \

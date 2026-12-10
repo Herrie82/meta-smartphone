@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""talkman glance screen: keeps the panel lit at a low brightness while the display is "off", so the
+shell's glance clock (GlanceScreen.qml in luna-next-cardshell) can be seen.
+
+On talkman com.palm.display turns the display off by taking the panel's brightness to zero through nyx;
+the panel and the scene graph stay up. With the talkmanGlance preference on, this sets a low brightness
+again just after, and leaves the display manager to put its own back at display on. Not during a call:
+there the display goes off for the proximity sensor and the glance screen is not shown.
+
+It also sets the clock floors from the display state. msm devfreq drops the Adreno 418 to 27 MHz on
+every idle and simple_ondemand climbs 27 -> 120 -> 600 MHz at 50 ms polls, and both CPU clusters idle
+at 384 MHz, so the first ~100 ms of every animation crawled (app drawer, opening a card). While the
+display is on the GPU floor is 220 MHz and the CPU floors are raised; with it off (glance, screen off,
+calls with the proximity sensor covered) everything goes back to the bottom. The GPU is polled every
+20 ms instead of 50 ms throughout. Idle cores are clock-gated, so the floors cost little while idle.
+
+luna-send prints only to a terminal, so each subscription runs under a pty."""
+import glob, json, os, pty, select, time
+
+BRIGHTNESS = glob.glob('/sys/class/backlight/*/brightness')
+GLANCE_LEVEL = int(os.environ.get('GLANCE_LEVEL', '12'))  # of 255; the clock is grey on black
+
+GPU = glob.glob('/sys/class/devfreq/*.gpu')
+GPU_POLL_MS = os.environ.get('GPU_POLL_MS', '20')
+# display on / display off
+GPU_FLOOR = (os.environ.get('GPU_FLOOR_ON', '220000000'), '27000000')
+CPU_FLOORS = {  # cpufreq policy -> (display on, display off), in kHz
+    'policy0': (os.environ.get('LITTLE_FLOOR_ON', '960000'), '384000'),  # Cortex-A53 x4
+    'policy4': (os.environ.get('BIG_FLOOR_ON', '864000'), '384000'),     # Cortex-A57 x2
+}
+
+state = {'display_on': True, 'glance': False, 'in_call': False}
+
+def log(*a):
+    print('talkman-glance:', *a, flush=True)
+
+def subscribe(uri, params):
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvp('luna-send', ['luna-send', '-i', uri, json.dumps(params)])
+    return pid, fd
+
+def set_brightness(level):
+    for path in BRIGHTNESS:
+        try:
+            with open(path, 'w') as f:
+                f.write(str(level))
+        except OSError as e:
+            log('cannot write', path, e)
+
+def write(path, value):
+    try:
+        with open(path, 'w') as f:
+            f.write(str(value))
+    except OSError as e:
+        log('cannot write', path, e)
+
+def set_floors(on):
+    i = 0 if on else 1
+    for dev in GPU:
+        write(dev + '/min_freq', GPU_FLOOR[i])
+    for policy, floors in CPU_FLOORS.items():
+        path = '/sys/devices/system/cpu/cpufreq/%s/scaling_min_freq' % policy
+        if os.path.exists(path):
+            write(path, floors[i])
+    log('display', 'on' if on else 'off', ': clock floors', 'raised' if on else 'lowered')
+
+def apply():
+    if not state['display_on'] and state['glance'] and not state['in_call']:
+        time.sleep(0.4)  # after the display manager's own zero
+        set_brightness(GLANCE_LEVEL)
+        log('display off: glance at brightness', GLANCE_LEVEL)
+
+def handle(name, msg):
+    if name == 'display':
+        if 'state' in msg:
+            on = msg['state'] != 'off'
+        elif msg.get('event') == 'displayOff':
+            on = False
+        elif msg.get('event') in ('displayOn', 'displayDimmed'):
+            on = True
+        else:
+            return
+        changed = on != state['display_on']
+        state['display_on'] = on
+        if changed:
+            set_floors(on)
+            if not on:
+                apply()
+    elif name == 'prefs':
+        if 'talkmanGlance' in msg:
+            state['glance'] = msg['talkmanGlance'] is True
+            if not state['display_on']:
+                if state['glance']:
+                    apply()
+                else:
+                    set_brightness(0)
+    elif name == 'audio':
+        if 'inCall' in msg:
+            state['in_call'] = bool(msg['inCall'])
+
+def run():
+    subs = {
+        'display': subscribe('luna://com.palm.display/control/status', {'subscribe': True}),
+        'prefs': subscribe('luna://com.palm.systemservice/getPreferences',
+                           {'keys': ['talkmanGlance'], 'subscribe': True}),
+        'audio': subscribe('luna://com.palm.audio/getStatus', {'subscribe': True}),
+    }
+    bufs = {name: b'' for name in subs}
+    fds = {fd: name for name, (pid, fd) in subs.items()}
+    while fds:
+        ready, _, _ = select.select(list(fds), [], [])
+        for fd in ready:
+            name = fds[fd]
+            try:
+                data = os.read(fd, 4096)
+            except OSError:
+                data = b''
+            if not data:
+                log(name, 'subscription ended')
+                del fds[fd]
+                break
+            bufs[name] += data
+            while b'\n' in bufs[name]:
+                line, bufs[name] = bufs[name].split(b'\n', 1)
+                line = line.strip()
+                if line.startswith(b'{'):
+                    try:
+                        handle(name, json.loads(line))
+                    except ValueError:
+                        pass
+        if len(fds) < len(subs):
+            break
+    for pid, fd in subs.values():
+        try:
+            os.kill(pid, 15)
+        except OSError:
+            pass
+        try:
+            os.close(fd)
+            os.waitpid(pid, 0)
+        except OSError:
+            pass
+
+for dev in GPU:
+    write(dev + '/polling_interval', GPU_POLL_MS)
+set_floors(state['display_on'])
+
+while True:
+    run()
+    log('resubscribing')
+    time.sleep(2)

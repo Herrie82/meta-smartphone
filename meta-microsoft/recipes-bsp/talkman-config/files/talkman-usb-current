@@ -1,0 +1,11 @@
+#!/bin/sh
+# talkman: a computer's USB port (SDP) caps the PMI8994 charger at 500 mA, about what the phone draws with
+# the screen on, so it stopped charging and lost charge in use. Ask for 1500 mA: with the screen on and the
+# display-on clock floors the phone draws more than 900 mA, and a PC port tested fine at 1500 (+470 mA into
+# the battery). The charger's AICL backs the input limit off by itself if a port's voltage sags. Run by udev, 2 s after a
+# charger event, once the charger has finished detecting the port: at the event itself it may not have.
+U=/sys/class/power_supply/qcom-smbchg-usb
+[ "$(cat $U/online 2>/dev/null)" = 1 ] || exit 0
+grep -q '\[SDP\]' $U/usb_type 2>/dev/null || exit 0
+[ "$(cat $U/input_current_limit)" -lt 1500000 ] && echo 1500000 > $U/input_current_limit
+exit 0
