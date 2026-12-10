@@ -3,7 +3,7 @@
 shell's glance clock (GlanceScreen.qml in luna-next-cardshell) can be seen.
 
 On talkman com.palm.display turns the display off by taking the panel's brightness to zero through nyx;
-the panel and the scene graph stay up. With the talkmanGlance preference on, this sets a low brightness
+the panel and the scene graph stay up. With the glanceScreen preference on, this sets a low brightness
 again just after, and leaves the display manager to put its own back at display on. Not during a call:
 there the display goes off for the proximity sensor and the glance screen is not shown.
 
@@ -88,8 +88,8 @@ def handle(name, msg):
             if not on:
                 apply()
     elif name == 'prefs':
-        if 'talkmanGlance' in msg:
-            state['glance'] = msg['talkmanGlance'] is True
+        if 'glanceScreen' in msg:
+            state['glance'] = msg['glanceScreen'] is True
             if not state['display_on']:
                 if state['glance']:
                     apply()
@@ -103,7 +103,7 @@ def run():
     subs = {
         'display': subscribe('luna://com.palm.display/control/status', {'subscribe': True}),
         'prefs': subscribe('luna://com.palm.systemservice/getPreferences',
-                           {'keys': ['talkmanGlance'], 'subscribe': True}),
+                           {'keys': ['glanceScreen'], 'subscribe': True}),
         'audio': subscribe('luna://com.palm.audio/getStatus', {'subscribe': True}),
     }
     bufs = {name: b'' for name in subs}
@@ -142,6 +142,32 @@ def run():
         except OSError:
             pass
 
+def declare_glance():
+    """Tell the shell and Settings that this device can show the glance screen: luna-next-cardshell's
+    GlanceScreen and the Settings > Display switches only appear where glanceScreenAvailable is true."""
+    for _ in range(30):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvp('luna-send', ['luna-send', '-n', '1', 'luna://com.palm.systemservice/setPreferences',
+                                    json.dumps({'glanceScreenAvailable': True})])
+        out = b''
+        while True:
+            try:
+                d = os.read(fd, 4096)
+            except OSError:
+                break
+            if not d:
+                break
+            out += d
+        os.close(fd)
+        os.waitpid(pid, 0)
+        if b'"returnValue":true' in out.replace(b' ', b''):
+            log('glanceScreenAvailable set')
+            return
+        time.sleep(2)
+    log('could not set glanceScreenAvailable')
+
+declare_glance()
 for dev in GPU:
     write(dev + '/polling_interval', GPU_POLL_MS)
 set_floors(state['display_on'])
