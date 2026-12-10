@@ -1,0 +1,239 @@
+From 177950c4e65e5deb205bed44ae6046f76c609d8d Mon Sep 17 00:00:00 2001
+From: Mishael Stephenson <Starkka15@gmail.com>
+Date: Thu, 10 Dec 2026 03:44:29 -0500
+Subject: [PATCH] CardShell: glance clock and double tap to wake (Lumia 950)
+
+The Lumia 950 (talkman) shows the time on its OLED panel while the screen is
+"off", as Windows 10 Mobile's Glance screen did, and wakes at a double tap.
+
+On talkman "display off" only takes the panel's brightness to zero: the DRM
+backend leaves panel power alone under a live scene graph
+(WebOSCompositorWindow::setDisplayPower), and the touch controller stays on.
+So with the display off GlanceScreen covers the shell, the lock screen
+included, in black and:
+ - with talkmanGlance set, shows a dim clock, date and battery level, moving
+   a little each minute against burn-in. talkman-glance (meta-microsoft)
+   holds the panel at a low brightness meanwhile.
+ - with talkmanTapToWake set, turns the display on at a double tap.
+Both are off unless set, from Settings > Display. It stays hidden during a
+call, where the display goes off for the proximity sensor.
+
+Applied for talkman only, from meta-microsoft.
+
+Upstream-Status: Inappropriate [talkman-specific]
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Mishael Stephenson <Starkka15@gmail.com>
+---
+ qml/CardShell.qml           |   8 ++
+ qml/Glance/GlanceScreen.qml | 172 ++++++++++++++++++++++++++++++++++++
+ 2 files changed, 180 insertions(+)
+ create mode 100644 qml/Glance/GlanceScreen.qml
+
+diff --git a/qml/CardShell.qml b/qml/CardShell.qml
+index d4999be..b4678a6 100644
+--- a/qml/CardShell.qml
++++ b/qml/CardShell.qml
+@@ -34,6 +34,7 @@ import "Utils"
+ import "Notifications"
+ import "Connectors"
+ import "AppTweaks"
++import "Glance"
+ 
+ Rectangle {
+     id: root
+@@ -229,6 +230,13 @@ Rectangle {
+         z: 950
+     }
+ 
++    /* talkman: glance clock and double tap to wake while the display is off. */
++    GlanceScreen {
++        id: glanceScreen
++        z: 990
++        inCall: shellAudioOutputService.inCall
++    }
++
+     /* Over everything, the lock screen included: see CellBroadcastAlert. */
+     CellBroadcastAlert {
+         id: cellBroadcastAlert
+diff --git a/qml/Glance/GlanceScreen.qml b/qml/Glance/GlanceScreen.qml
+new file mode 100644
+index 0000000..e22f247
+--- /dev/null
++++ b/qml/Glance/GlanceScreen.qml
+@@ -0,0 +1,172 @@
++/*
++ * Glance screen and double tap to wake (Lumia 950, talkman).
++ *
++ * On talkman "display off" only takes the panel's brightness to zero: the
++ * DRM backend keeps the panel and DSI link up and the scene graph keeps
++ * drawing (WebOSCompositorWindow::setDisplayPower leaves panel power to the
++ * backlight on eglfs). The touch controller stays on too. So with the
++ * display off this item covers the whole shell in black, the lock screen
++ * included, and:
++ *  - with Glance on, shows a dim clock, date and battery level. talkman-glance
++ *    holds the panel at a low brightness instead of zero while it is up; on
++ *    the OLED panel the black around it costs nothing. The clock moves a
++ *    little every minute so no pixel stays lit in one place.
++ *  - with Double Tap to Wake on, turns the display on at a double tap.
++ *
++ * It stays out of the way during a call: there the display goes off because
++ * the phone is at the ear (proximity), and a cheek must not wake it.
++ *
++ * Settings: the talkmanGlance and talkmanTapToWake systemservice preferences,
++ * set from Settings > Display.
++ */
++import QtQuick.Window 2.15
++import QtQuick 2.0
++import LuneOS.Service 1.0
++import "../Connectors"
++
++Item {
++    id: glance
++
++    property bool inCall: false
++
++    property bool displayOn: true
++    property bool glanceEnabled: false
++    property bool tapToWake: false
++
++    readonly property bool active: !displayOn && !inCall && (glanceEnabled || tapToWake)
++
++    anchors.fill: parent
++    visible: active
++
++    onActiveChanged: if (active) refresh(); else minuteTimer.stop()
++    onGlanceEnabledChanged: if (active) refresh()
++
++    Rectangle {
++        anchors.fill: parent
++        color: "black"
++    }
++
++    // Swallows every touch while up; a double tap wakes when that is on.
++    /* Own double-tap detection: Qt's doubleClicked only accepts a second tap within
++       startDragDistance (~10 px), well under a millimetre on this 565 ppi panel, so most
++       real double taps were rejected. Two presses within 450 ms, up to ~8 mm apart. */
++    MouseArea {
++        anchors.fill: parent
++        property real lastTime: 0
++        property real lastX: 0
++        property real lastY: 0
++        readonly property real slop: Screen.pixelDensity * 8
++        onPressed: function (mouse) {
++            var t = Date.now();
++            if (glance.tapToWake && t - lastTime < 450
++                    && Math.abs(mouse.x - lastX) < slop && Math.abs(mouse.y - lastY) < slop) {
++                lastTime = 0;
++                glance.wake();
++            } else {
++                lastTime = t; lastX = mouse.x; lastY = mouse.y;
++            }
++        }
++    }
++
++    Column {
++        id: clock
++        visible: glance.glanceEnabled
++        // Centred, plus a small wander set once a minute (see refresh()).
++        property real shiftX: 0
++        anchors.horizontalCenter: parent.horizontalCenter
++        anchors.horizontalCenterOffset: shiftX
++        spacing: Math.round(glance.height * 0.01)
++
++        Text {
++            id: timeText
++            anchors.horizontalCenter: parent.horizontalCenter
++            color: "#a0a0a0"
++            font.family: "prelude"
++            font.weight: Font.Light
++            font.pixelSize: Math.round(glance.width * 0.22)
++        }
++        Text {
++            id: dateText
++            anchors.horizontalCenter: parent.horizontalCenter
++            color: "#808080"
++            font.family: "prelude"
++            font.pixelSize: Math.round(glance.width * 0.055)
++        }
++        Text {
++            id: batteryText
++            anchors.horizontalCenter: parent.horizontalCenter
++            color: "#707070"
++            font.family: "prelude"
++            font.pixelSize: Math.round(glance.width * 0.045)
++            text: battery.percentage + "%" + (battery.charging ? " ⚡" : "")
++        }
++    }
++
++    BatteryService {
++        id: battery
++    }
++
++    // Once a minute, on the minute: new time, and a new place for the clock.
++    // Not bound to active: a one-shot Timer sets running to false when it
++    // fires, which would break such a binding and stop the clock after its
++    // first minute. refresh() rearms it for the next one.
++    Timer {
++        id: minuteTimer
++        repeat: false
++        onTriggered: glance.refresh()
++    }
++
++    function refresh() {
++        var now = new Date();
++        timeText.text = Qt.formatTime(now, "h:mm");
++        dateText.text = Qt.formatDate(now, "dddd, MMMM d");
++        // Centred in the upper third, wandering a little each minute.
++        clock.shiftX = Math.round((Math.random() - 0.5) * glance.width * 0.12);
++        clock.y = Math.round(glance.height * 0.18 + (Math.random() - 0.5) * glance.height * 0.08);
++        minuteTimer.interval = (60 - now.getSeconds()) * 1000 + 200;
++        if (glance.active && glance.glanceEnabled)
++            minuteTimer.restart();
++        else
++            minuteTimer.stop();
++    }
++
++    function wake() {
++        glanceService.call("luna://com.palm.display/control/setState",
++                           JSON.stringify({"state": "on"}),
++                           function () {}, function () {});
++    }
++
++    LunaService {
++        id: glanceService
++        name: "com.webos.surfacemanager.cardshell"
++
++        onInitialized: {
++            glanceService.subscribe("luna://com.palm.display/control/status",
++                                    JSON.stringify({"subscribe": true}),
++                                    glance.handleDisplayStatus, function () {});
++            glanceService.subscribe("luna://com.palm.systemservice/getPreferences",
++                                    JSON.stringify({"keys": ["talkmanGlance", "talkmanTapToWake"],
++                                                    "subscribe": true}),
++                                    glance.handlePreferences, function () {});
++        }
++    }
++
++    // First reply carries "state"; later pushes only "event" (see NotificationLed).
++    function handleDisplayStatus(message) {
++        var response = JSON.parse(message.payload);
++        if (response.state !== undefined)
++            displayOn = (response.state !== "off");
++        else if (response.event === "displayOff")
++            displayOn = false;
++        else if (response.event === "displayOn" || response.event === "displayDimmed")
++            displayOn = true;
++    }
++
++    function handlePreferences(message) {
++        var response = JSON.parse(message.payload);
++        if (response.talkmanGlance !== undefined)
++            glanceEnabled = response.talkmanGlance === true;
++        if (response.talkmanTapToWake !== undefined)
++            tapToWake = response.talkmanTapToWake === true;
++    }
++}
+-- 
+2.53.0
+
