@@ -43,8 +43,10 @@ Spreadtrum SC7730S) on Halium, built from the community sc8830 hybris-14.1 tree"
 # and WAM aborted with "gralloc-mapper is missing".
 # Round 48 (6 Dec 2026): sprd_sensor's SENSOR_POWER_CFG_T carries the HAL's i2c_addr byte, so SENSOR_IO_POWER_CFG
 # is the HAL's 0x44-byte number and the camera sensor gets powered on; unknown commands return -ENOTTY.
+# Round 49 (11 Dec 2026): gen-panel writes the backlight level into the VX5B3D register value (bytes 7-8 of the
+# set-brightness command), not into its header byte, so the brightness slider works.
 # goyavewifi-STATUS.md says what each one fixes.
-SRCREV = "078437df6895a7208d35f8059a9286b6d0a3c24f"
+SRCREV = "c626e16964e075f67a343dcfb2a1bdb52f48b0f6"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=goyavewifi/3.10/hybris-14.1;protocol=https \
            file://lineage_goyavewifi_defconfig \
