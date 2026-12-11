@@ -18,6 +18,9 @@ Add it:
   system, instead of asleep. The double tap is switched on in the
   gestures it looks for (F12 control 27): the Q25's firmware comes with
   swipe only;
+- the zone a double tap counts in (the start of F12 control 18) is set
+  to the whole panel. The Q25's firmware has it at 1100 by 1900 on a
+  sensor of 2492 by 2492 and reports no double tap outside it;
 - a double tap (gesture type 0x03 in F12 data 4) is reported as a press
   and release of KEY_WAKEUP. Whether the display comes on is for
   userspace to decide, so the controller stays in gesture mode until the
@@ -30,18 +33,18 @@ the next blank and cannot unbalance enable_irq_wake().
 
 The controller is left scanning at its full rate while armed. Allowed to
 doze (NO_SLEEP cleared) it reported about three double taps in ten on a
-Q25; at full rate about one in two of the same person's tries were not
-reported either, which is the firmware's detection, not the driver.
+Q25, against one in two at full rate with the firmware's zone, and all
+of them with the zone set to the whole panel.
 
 Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
 Upstream-Status: Inappropriate [vendor driver, not in mainline]
 ---
- .../synaptics_dsx/synaptics_dsx_core.c             |  298 ++++++++++++++++++++
- .../synaptics_dsx/synaptics_dsx_core.h             |   11 +
- 2 files changed, 307 insertions(+), 2 deletions(-)
+ .../synaptics_dsx/synaptics_dsx_core.c             |  338 ++++++++++++++++++++
+ .../synaptics_dsx/synaptics_dsx_core.h             |   13 +
+ 2 files changed, 349 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.c b/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.c
-index 2e99ad6d64f3..032933f46f3f 100644
+index 2e99ad6d64f3..55cd7b545399 100644
 --- a/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.c
 +++ b/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.c
 @@ -57,6 +57,9 @@ ctp {
@@ -54,7 +57,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  
  #include "tpd.h"
  #include "synaptics_dsx_core.h"
-@@ -144,6 +147,15 @@ MODULE_PARM_DESC(one_euro_deadzone,
+@@ -144,6 +147,18 @@ MODULE_PARM_DESC(one_euro_deadzone,
  #define NORMAL_OPERATION (0 << 0)
  #define SENSOR_SLEEP (1 << 0)
  #define NO_SLEEP_OFF (0 << 2)
@@ -64,13 +67,16 @@ index 2e99ad6d64f3..032933f46f3f 100644
 +#define F12_WAKEUP_GESTURE_MODE 0x02
 +/* F12_2D_DATA04: the detected gesture, first byte its type. */
 +#define F12_GESTURE_DETECTION_LEN 5
++/* F12_2D_CTRL18 starts with the zone a double tap counts in: x0, y0, x1, y1,
++ * 16 bits each, low byte first, in the units of F12_2D_CTRL08's maxima. */
++#define F12_DOUBLE_TAP_ZONE_LEN 8
 +/* F12_2D_CTRL27, first byte: which gestures wake; bit 0 is the double tap. */
 +#define F12_WAKEUP_DOUBLE_TAP 0x01
 +#define F12_GESTURE_DOUBLE_TAP 0x03
  #define NO_SLEEP_ON (1 << 2)
  #define CONFIGURED (1 << 7)
  
-@@ -173,6 +185,18 @@ static ssize_t synaptics_rmi4_f01_flashprog_show(struct device *dev,
+@@ -173,6 +188,18 @@ static ssize_t synaptics_rmi4_f01_flashprog_show(struct device *dev,
  static ssize_t synaptics_rmi4_suspend_store(struct device *dev,
  		struct device_attribute *attr, const char *buf, size_t count);
  
@@ -89,7 +95,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  /*
   * One Euro Filter Implementation
   *
-@@ -683,6 +707,9 @@ static struct device_attribute attrs[] = {
+@@ -683,6 +710,9 @@ static struct device_attribute attrs[] = {
  	__ATTR(suspend, S_IWUSR,
  			synaptics_rmi4_show_error,
  			synaptics_rmi4_suspend_store),
@@ -99,7 +105,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  };
  
  static void enable_modem_power(int enable)
-@@ -780,6 +807,41 @@ static ssize_t synaptics_rmi4_suspend_store(struct device *dev,
+@@ -780,6 +810,41 @@ static ssize_t synaptics_rmi4_suspend_store(struct device *dev,
  	return count;
  }
  
@@ -141,7 +147,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  static int synaptics_rmi4_f11_abs_report(struct synaptics_rmi4_data *rmi4_data,
  		struct synaptics_rmi4_fn *fhandler)
  {
-@@ -949,6 +1011,84 @@ static int synaptics_rmi4_cancel_touch(
+@@ -949,6 +1014,117 @@ static int synaptics_rmi4_cancel_touch(
  	return 0;
  }
  
@@ -184,6 +190,39 @@ index 2e99ad6d64f3..032933f46f3f 100644
 +	 * it looks for (the Q25's does: swipe only). */
 +	if (enable) {
 +		unsigned char gestures;
++		unsigned char zone[F12_DOUBLE_TAP_ZONE_LEN];
++		unsigned char whole[F12_DOUBLE_TAP_ZONE_LEN] = {0};
++
++		/* The whole panel is the zone. The Q25's firmware has one of
++		 * 1100 by 1900 on a sensor of 2492 by 2492, and reports no
++		 * double tap outside it: more than half of the screen. */
++		if (extra_data->ctrl18_is_present) {
++			retval = synaptics_rmi4_reg_read(rmi4_data,
++					f12->full_addr.ctrl_base +
++					extra_data->ctrl8_offset,
++					&whole[4],
++					4);
++			if (retval < 0)
++				goto fail;
++
++			retval = synaptics_rmi4_reg_read(rmi4_data,
++					f12->full_addr.ctrl_base +
++					extra_data->ctrl18_offset,
++					zone,
++					sizeof(zone));
++			if (retval < 0)
++				goto fail;
++
++			if (memcmp(zone, whole, sizeof(zone))) {
++				retval = synaptics_rmi4_reg_write(rmi4_data,
++						f12->full_addr.ctrl_base +
++						extra_data->ctrl18_offset,
++						whole,
++						sizeof(whole));
++				if (retval < 0)
++					goto fail;
++			}
++		}
 +
 +		retval = synaptics_rmi4_reg_read(rmi4_data,
 +				f12->full_addr.ctrl_base + extra_data->ctrl27_offset,
@@ -226,7 +265,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  static int synaptics_rmi4_f12_abs_report(struct synaptics_rmi4_data *rmi4_data,
  		struct synaptics_rmi4_fn *fhandler)
  {
-@@ -978,6 +1118,33 @@ static int synaptics_rmi4_f12_abs_report(struct synaptics_rmi4_data *rmi4_data,
+@@ -978,6 +1154,33 @@ static int synaptics_rmi4_f12_abs_report(struct synaptics_rmi4_data *rmi4_data,
  	extra_data = (struct synaptics_rmi4_f12_extra_data *)fhandler->extra;
  	size_of_2d_data = sizeof(struct synaptics_rmi4_f12_finger_data);
  
@@ -260,7 +299,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	/* Determine the total number of fingers to process */
  	if (extra_data->data15_size) {
  		retval = synaptics_rmi4_reg_read(rmi4_data,
-@@ -1992,6 +2159,9 @@ static int synaptics_rmi4_f12_init(struct synaptics_rmi4_data *rmi4_data,
+@@ -1992,9 +2195,16 @@ static int synaptics_rmi4_f12_init(struct synaptics_rmi4_data *rmi4_data,
  					 (rmi4_data->num_of_tx * pitch_of_tx_q4_12)/4096);
  
  	rmi4_data->f12_wakeup_gesture = query_5.ctrl27_is_present;
@@ -270,7 +309,14 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	if (rmi4_data->f12_wakeup_gesture) {
  		extra_data->ctrl20_offset = ctrl_20_offset;
  		extra_data->ctrl27_offset = ctrl_27_offset;
-@@ -2474,6 +2644,8 @@ static int synaptics_rmi4_set_input_dev(struct synaptics_rmi4_data *rmi4_data)
++		extra_data->ctrl18_is_present = query_5.ctrl18_is_present;
++		extra_data->ctrl18_offset = ctrl_20_offset -
++				query_5.ctrl19_is_present -
++				query_5.ctrl18_is_present;
+ 		extra_data->data4_offset = query_8.data0_is_present +
+ 				query_8.data1_is_present +
+ 				query_8.data2_is_present +
+@@ -2474,6 +2684,8 @@ static int synaptics_rmi4_set_input_dev(struct synaptics_rmi4_data *rmi4_data)
  	set_bit(EV_ABS, rmi4_data->input_dev->evbit);
  	set_bit(BTN_TOUCH, rmi4_data->input_dev->keybit);
  	set_bit(BTN_TOOL_FINGER, rmi4_data->input_dev->keybit);
@@ -279,7 +325,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	if (bdata->touchpad)
  		set_bit(INPUT_PROP_POINTER, rmi4_data->input_dev->propbit);
  	else
-@@ -3052,6 +3224,21 @@ static int synaptics_rmi4_probe(struct platform_device *pdev)
+@@ -3052,6 +3264,21 @@ static int synaptics_rmi4_probe(struct platform_device *pdev)
  		}
  	}
  
@@ -301,7 +347,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	rmi4_data->exp_data.workqueue = create_singlethread_workqueue("dsx_exp_workqueue");
  	INIT_DELAYED_WORK(&rmi4_data->exp_data.work, synaptics_rmi4_exp_fn_work);
  	rmi4_data->exp_data.rmi4_data = rmi4_data;
-@@ -3117,6 +3304,15 @@ static int synaptics_rmi4_remove(struct platform_device *pdev)
+@@ -3117,6 +3344,15 @@ static int synaptics_rmi4_remove(struct platform_device *pdev)
  	const struct synaptics_dsx_board_data *bdata =
  			rmi4_data->hw_if->board_data;
  
@@ -317,7 +363,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	cancel_delayed_work_sync(&rmi4_data->exp_data.work);
  	flush_workqueue(rmi4_data->exp_data.workqueue);
  	destroy_workqueue(rmi4_data->exp_data.workqueue);
-@@ -3242,6 +3438,24 @@ static int synaptics_rmi4_suspend(struct device *dev)
+@@ -3242,6 +3478,24 @@ static int synaptics_rmi4_suspend(struct device *dev)
  	if (rmi4_data->stay_awake)
  		goto exit;
  
@@ -342,7 +388,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	if (!rmi4_data->suspend) {
  		synaptics_rmi4_irq_enable(rmi4_data, false, false);
  		synaptics_rmi4_sensor_sleep(rmi4_data);
-@@ -3282,6 +3496,17 @@ static int synaptics_rmi4_resume(struct device *dev)
+@@ -3282,6 +3536,17 @@ static int synaptics_rmi4_resume(struct device *dev)
  	if (rmi4_data->stay_awake)
  		goto exit;
  
@@ -360,7 +406,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  	if (rmi4_data->pwr_reg) {
  		retval = regulator_enable(rmi4_data->pwr_reg);
  		if (retval < 0) {
-@@ -3314,9 +3539,78 @@ static int synaptics_rmi4_resume(struct device *dev)
+@@ -3314,9 +3579,78 @@ static int synaptics_rmi4_resume(struct device *dev)
  	return 0;
  }
  
@@ -442,7 +488,7 @@ index 2e99ad6d64f3..032933f46f3f 100644
  #endif
  
 diff --git a/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.h b/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.h
-index ba19c78561cb..e0236f90f630 100644
+index ba19c78561cb..27fb644f93c2 100644
 --- a/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.h
 +++ b/drivers/input/touchscreen/mtk_touchscreen_hodafonehw/synaptics_dsx/synaptics_dsx_core.h
 @@ -33,6 +33,8 @@
@@ -454,7 +500,16 @@ index ba19c78561cb..e0236f90f630 100644
  
  #if (LINUX_VERSION_CODE > KERNEL_VERSION(2, 6, 38))
  #define KERNEL_ABOVE_2_6_38
-@@ -383,6 +385,15 @@ struct synaptics_rmi4_data {
+@@ -199,6 +201,8 @@ struct synaptics_rmi4_f12_extra_data {
+ 	unsigned char data15_size;
+ 	unsigned char data15_data[(F12_FINGERS_TO_SUPPORT + 7) / 8];
+ 	unsigned char ctrl8_offset;
++	unsigned char ctrl18_offset;
++	bool ctrl18_is_present;
+ 	unsigned char ctrl20_offset;
+ 	unsigned char ctrl27_offset;
+ 	unsigned char ctrl36_offset;
+@@ -383,6 +387,15 @@ struct synaptics_rmi4_data {
  	bool stay_awake;
  	bool f11_wakeup_gesture;
  	bool f12_wakeup_gesture;
