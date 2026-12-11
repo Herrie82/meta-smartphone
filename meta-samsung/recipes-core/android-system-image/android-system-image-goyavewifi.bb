@@ -7,16 +7,18 @@ require recipes-core/android-system-image/android-system-image-legacy-gsi.inc
 # inodes instead of 64. The vendor image below, made against 20261008-3, stays: a vendor image derived against
 # either GSI has the same contents (checked on the TouchPad).
 
-# The vendor image published with the GSI: goyavewifi-vendor-20261206-1.img in the halium-luneos-20261005 release,
-# the UNPACKDIR/vendor.img of a build of this recipe from the 20261206-1 device tarball below against GSI
-# 20261116-1. Against the previous goyavewifi-vendor-20261204-1.img only lib/libmorpho_easy_hdr.so differs (see
-# below). goyavewifi-vendor-20261204-1.img had, against goyavewifi-vendor-20261201-2.img, only
+# The vendor image published with the GSI: goyavewifi-vendor-20261211-1.img in the halium-luneos-20261005 release,
+# the UNPACKDIR/vendor.img of a build of this recipe from the 20261211-1 device tarball below against GSI
+# 20261116-1. Against the previous goyavewifi-vendor-20261206-1.img only etc/ueventd.rc,
+# lib/camera.device@1.0-impl-legacy.so and lib/hw/gralloc.sc8830.so differ (see below).
+# goyavewifi-vendor-20261206-1.img had, against goyavewifi-vendor-20261204-1.img, only lib/libmorpho_easy_hdr.so
+# changed. goyavewifi-vendor-20261204-1.img had, against goyavewifi-vendor-20261201-2.img, only
 # etc/init/hw/init.sc8830.rc changed. goyavewifi-vendor-20261201-2.img had, against goyavewifi-vendor-20261201.img, only gralloc.sc8830.so and
 # libdither.so changed, and the 25 libraries gralloc's libdither dependency brought along gone.
 # Dated, so the older images in the release stay. The settings below stay as the record of how it was made; see
 # android-system-image-legacy-gsi.inc for how to make a new one.
-HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261206-1.img"
-HALIUM_LEGACY_VENDOR_SHA256 = "cefb9b6ad6a5c3a8e3e347b967b2fef8df19e4be8a8f1c700f825ff4caa0a795"
+HALIUM_LEGACY_VENDOR_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261005/goyavewifi-vendor-20261211-1.img"
+HALIUM_LEGACY_VENDOR_SHA256 = "2dbf8044bf524b956886832a809bed765f184f6e39116b103c2a4e6e3a76264e"
 
 COMPATIBLE_MACHINE = "^goyavewifi$"
 
@@ -67,10 +69,20 @@ HALIUM_LEGACY_VNDK = "28"
 # camera.sc8830.so, which needs this one for HDR_Function, did not load and the camera provider exited every
 # 2.5 s (round-47 report, 5 Dec 2026). The SPRD OMX software decoders (libomx_aacdec_sprd, libomx_avcdec_sw_sprd,
 # libomx_mp3dec_sprd) have text relocations too, 7 to 25 each in hand-written tables, and stay as they are.
+#
+# 20261211-1, for the camera preview (round-49 report, 11 Dec 2026):
+# - scx35-common's ueventd.sc8830.rc: /dev/video0 is 0660 media:camera, was KitKat's 0600 media:graphics. The
+#   camera provider runs as cameraserver (group camera), so it could not open the DCAM and exited at every start.
+# - camera.device@1.0-impl-legacy (hardware/lineage): on ro.board.platform sc8830, set_usage passes the HAL's
+#   private GRALLOC_USAGE_CAMERA_BUFFER (0x04000000) on as GRALLOC_USAGE_PRIVATE_2 (0x40000000). The GSI's libui
+#   accepts only BufferUsage bits and the vendor ranges in a descriptor, so it refused every preview buffer
+#   (usage 0x4000130) and startPreview failed.
+# - gralloc.sc8830 turns GRALLOC_USAGE_PRIVATE_2 back into GRALLOC_USAGE_CAMERA_BUFFER, so the buffer still comes
+#   from the MM ION heap the DCAM reaches.
 # Published in the halium-luneos-20261116 release of webOS-ports/halium-images.
-GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261206-1-goyavewifi.tar.bz2"
+GOYAVEWIFI_DEVICE_TARBALL ?= "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261116/halium-luneos-9.0-20261211-1-goyavewifi.tar.bz2"
 HALIUM_LEGACY_DEVICE_URL = "${GOYAVEWIFI_DEVICE_TARBALL}"
-HALIUM_LEGACY_DEVICE_SHA256 = "3db31a76847dcb3f69e8d38024eada003a5058d833adbce408d89ba68c8a2756"
+HALIUM_LEGACY_DEVICE_SHA256 = "add85b3dc64bd0ce345c01238f7cabacecc14a654c125c23de696a85503f51e1"
 
 # The board scripts of the boot ramdisk, which move to /vendor/etc/init/hw. init.sc8830.usb.rc is left out on
 # purpose: the container's init must not write the USB gadget the host's adbd owns. The ueventd rules become
