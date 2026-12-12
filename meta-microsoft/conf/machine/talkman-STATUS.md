@@ -200,10 +200,10 @@ footprint.
 | Boot from SD | works | lk2nd lk1st with SD support, extlinux |
 | USB networking | works | the kernel sets up the HS PHY itself |
 | Display panel | works | AMS5208R08 dual-DSI command mode |
-| GPU (Adreno 418) / UI | needs a Mesa patch | freedreno has no chip id for the Adreno 418 in Mesa 26.0: the one-line patch is not in this layer |
+| GPU (Adreno 418) / UI | works | Mesa patch (the Adreno 418 chip id) in meta-webos-ports' meta-luneui |
 | Charging | works | qcom-smbchg |
 | Wi-Fi | works | connects on the recipe build |
-| Modem | registers | AT&T LTE; oFono's environment must leave `OFONO_RIL_DEVICE` unset (an `ofono-conf/talkman/environment.conf` in meta-luneos, not in this layer), or the UI watches a dead ril_0 modem; modem-netreg-watch kicks a first network search that ends in no service |
+| Modem | registers | AT&T LTE; `ofono-conf/talkman/environment.conf` (meta-webos-ports' meta-luneos) leaves `OFONO_RIL_DEVICE` unset, or the UI watches a dead ril_0 modem; modem-netreg-watch kicks a first network search that ends in no service |
 | SMS / MMS | works | SMS sent over LTE; MMS received once the AT&T MMS context (APN nxtgenphone) exists; sending MMS not yet tested |
 | Mobile data | works | LTE, rmnet1, connects on its own at boot; needs oFono patch 0204 (meta-luneos) and the talkman ofono drop-in that skips msm-modem-uim-selection.sh |
 | Modem crash recovery | works | the kernel restarts the modem; modem-recover.service (started by udev) reopens its QMI channel, redoes the SIM steps and restarts oFono: data back in about 25 s |

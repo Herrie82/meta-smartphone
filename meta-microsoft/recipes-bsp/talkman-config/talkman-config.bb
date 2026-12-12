@@ -1,5 +1,5 @@
 SUMMARY = "Lumia 950 (talkman) device configuration"
-DESCRIPTION = "LuneOS adaptation data, sensor mapping, factory Wi-Fi and Bluetooth \
+DESCRIPTION = "LuneOS adaptation data, factory Wi-Fi and Bluetooth \
 addresses (read from the DPP partition, read-only), the sound card bring-up and \
 mixer state, call audio routing (earpiece, speaker, microphones) and the \
 vibration motor's device node."
@@ -11,7 +11,6 @@ PACKAGE_ARCH = "${MACHINE_ARCH}"
 
 SRC_URI = " \
     file://deviceinfo \
-    file://sensord-talkman.conf \
     file://70-talkman-macs.rules \
     file://70-talkman-sensors.rules \
     file://talkman-bt-mac.service \
@@ -43,7 +42,6 @@ do_compile() {
 
 do_install() {
     install -D -m 0644 ${S}/deviceinfo ${D}${datadir}/luneos/adaptations/talkman/deviceinfo
-    install -D -m 0644 ${S}/sensord-talkman.conf ${D}${sysconfdir}/sensorfw/sensord-talkman.conf
     install -D -m 0644 ${S}/70-talkman-macs.rules ${D}${nonarch_base_libdir}/udev/rules.d/70-talkman-macs.rules
     install -D -m 0644 ${S}/70-talkman-sensors.rules ${D}${nonarch_base_libdir}/udev/rules.d/70-talkman-sensors.rules
     install -D -m 0644 ${S}/talkman-bt-mac.service ${D}${systemd_system_unitdir}/talkman-bt-mac.service
