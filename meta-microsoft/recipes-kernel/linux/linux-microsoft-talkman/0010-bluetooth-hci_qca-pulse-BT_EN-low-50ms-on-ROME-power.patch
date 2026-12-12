@@ -1,0 +1,34 @@
+From 59f5d532342c4955f3ca0456b602ad8e0308df6f Mon Sep 17 00:00:00 2001
+From: Mishael Stephenson <Starkka15@gmail.com>
+Date: Tue, 1 Dec 2026 20:08:12 -0500
+Subject: [PATCH 10/18] bluetooth: hci_qca: pulse BT_EN low 50ms on ROME
+ power-on
+
+CAF drivers/bluetooth/bluetooth-power.c bt_configure_gpios(1) drives
+the reset gpio low for 50 ms before releasing it; mainline only
+raises bt_en. On the OnePlus 2 (QCA6174 ROME) the chip stays mute
+(command 0xfc00 tx timeout) without the reset pulse.
+
+Upstream-Status: Pending
+Signed-off-by: Mishael Stephenson <Starkka15@gmail.com>
+---
+ drivers/bluetooth/hci_qca.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
+index faa964735..a5f2d27aa 100644
+--- a/drivers/bluetooth/hci_qca.c
++++ b/drivers/bluetooth/hci_qca.c
+@@ -1870,6 +1870,12 @@ static int qca_power_on(struct hci_dev *hdev)
+ 	default:
+ 		qcadev = serdev_device_get_drvdata(hu->serdev);
+ 		if (qcadev->bt_en) {
++			/* CAF bluetooth-power.c bt_configure_gpios(1): drive the
++			 * reset gpio low for 50 ms before releasing it — ROME
++			 * chips need the pulse to start.
++			 */
++			gpiod_set_value_cansleep(qcadev->bt_en, 0);
++			msleep(50);
+ 			gpiod_set_value_cansleep(qcadev->bt_en, 1);
+ 			/* Controller needs time to bootup. */
+ 			msleep(150);
