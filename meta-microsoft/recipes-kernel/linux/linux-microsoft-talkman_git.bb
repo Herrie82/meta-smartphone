@@ -28,6 +28,12 @@ SRC_URI = " \
 KBUILD_DEFCONFIG:talkman = "talkman_defconfig"
 KCONFIG_MODE = "alldefconfig"
 
+# do_kernel_configcheck runs symbol_why.py, which parses the tree with the
+# kconfiglib of kern-tools-native. That one does not know "depends on A if B"
+# (drivers/usb/cdns3/Kconfig in 7.3) and fails; the audit only reports, so
+# skip it, as linux-lg-hammerhead does.
+KMETA_AUDIT = ""
+
 PV = "${LINUX_VERSION}+git"
 # for bumping PR bump MACHINE_KERNEL_PR in the machine config
 inherit machine_kernel_pr
