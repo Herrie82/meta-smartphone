@@ -58,7 +58,21 @@ do_deploy:append() {
     # pack kernel+dtb as uboot image
     echo "pack kernel+dtb as uboot image..."
     cat ${DEPLOYDIR}/${KERNEL_IMAGETYPE} ${B}/${KERNEL_OUTPUT_DIR}/dts/${KERNEL_DEVICETREE} > ${B}/${KERNEL_OUTPUT}-dtb
-    
+
+    # Pad kernel+dtb so the kernel sub-image ends up 16-byte aligned in the multi-image
+    # packed below. A u-boot multi-image pads each sub-image to a uint32 boundary but
+    # stores unpadded sizes in its size table; bootie's extractor (like moboot before
+    # commit ef1095f5) does not round the running offset up, so an unaligned kernel
+    # component makes it read the initramfs from the wrong offset and memboot fails.
+    # Trailing zeros after the appended DTB are ignored (zImage and DTB are read by
+    # their own declared sizes), so this is harmless for moboot and bootie alike.
+    ksz=`stat -c%s ${B}/${KERNEL_OUTPUT}-dtb`
+    rem=`expr $ksz % 16`
+    if [ "$rem" -ne 0 ]; then
+        pad=`expr 16 - $rem`
+        dd if=/dev/zero bs=1 count=$pad >> ${B}/${KERNEL_OUTPUT}-dtb 2>/dev/null
+    fi
+
 	ENTRYPOINT=${UBOOT_ENTRYPOINT}
 	if [ -n "${UBOOT_ENTRYSYMBOL}" ]; then
 		ENTRYPOINT=`${HOST_PREFIX}nm ${B}/vmlinux | \
