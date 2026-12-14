@@ -93,7 +93,7 @@ S = "${UNPACKDIR}/${BP}"
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=sargo/${LINUX_VERSION}/lune;protocol=https"
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
-SRCREV = "f374b96ec7b2b313473b6e39f793720d33cc0d40"
+SRCREV = "cf8274d3e4422aefe36271f336564a6a0af1884d"
 
 LINUX_VERSION = "4.9.124"
 PV = "${LINUX_VERSION}+git"
