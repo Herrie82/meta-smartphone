@@ -10,13 +10,15 @@
 # cubs vendor_dlkm Wi-Fi (cfg80211, bcmdhd4383/4390) and BT power (nitrous)
 # modules depend on Google's system_dlkm rfkill.ko; only hci_vhci.ko is ours.
 #
-# KMI-POISON on android16-6.12: NOT YET MEASURED. 6.12 computes the exported
-# symbols' CRCs from DWARF (CONFIG_GENDWARFKSYMS), not genksyms, so the 6.1
-# bisect does not carry over by construction. SYSVIPC, FANOTIFY and
-# NET_L3_MASTER_DEV stay off as on 6.1 (and in stock); everything below is to
-# be checked with kmi-crc-check.py against the stock cubs modules
-# (vendor_kernel_boot 199, vendor_dlkm 140, system_dlkm 71) of BOTH factory
-# builds before a kernel from this goes on a device. Do not put a symbol this
+# KMI: 6.12 computes the exported symbols' CRCs from DWARF
+# (CONFIG_GENDWARFKSYMS), not genksyms. With everything below, the build gives
+# 0 CRC mismatches and 0 unresolved symbols against the stock 4 KiB-page
+# modules of both cubs factory builds (14 Dec 2026; see the recipe). That
+# needs Kleaf's gendwarfksyms --stable, which the recipe sets: without it the
+# kABI padding alone moves thousands of CRCs, whatever the fragment says.
+# SYSVIPC, FANOTIFY and NET_L3_MASTER_DEV stay off as on 6.1 (and in stock);
+# they were not tested here. Re-run the check after any change to this
+# fragment, before a kernel from it goes on a device. Do not put a symbol this
 # fragment sets into a comment line starting with "# CONFIG_": merge_config.sh
 # reads those as directives.
 
@@ -79,8 +81,14 @@ CONFIG_UEVENT_HELPER_PATH=""
 # GKI protected symbols: OFF. Our rebuilt GKI is not signed with Google's key,
 # so with this on the phone's own vendor modules count as unsigned and may not
 # resolve protected symbols (-EACCES) although every CRC matches. See the
-# android14-6.1 fragment for the full reasoning; stock cubs has it =y.
-# CONFIG_MODULE_SIG_PROTECT is not set
+# android14-6.1 fragment for the full reasoning.
+#
+# On 6.12 the protection option has no prompt: it is a def_bool that is on
+# whenever the list of protected module names is non-empty (stock cubs:
+# "protected_module_names_list", so on). An empty list turns it off. It only
+# switches code in kernel/module/ and the vmlinux protected-exports table, no
+# header, so no CRC moves; linux-halium-gki_6.12.bb checks it stays off.
+CONFIG_MODULE_SIG_PROTECT_LIST=""
 
 # Virtual HCI, for the bluebinder route to Bluetooth (see the 6.1 fragment).
 # =m because CONFIG_BT is =m in stock; gki-hci-vhci ships the module.

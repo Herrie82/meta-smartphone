@@ -11,10 +11,12 @@ in it (CONFIG_RUST=y), so Google's rustc and bindgen are pinned as well, and \
 the exported symbols' CRCs come from DWARF (CONFIG_GENDWARFKSYMS) instead of \
 genksyms. \
 \
-NOT YET VERIFIED: the KMI check against the stock cubs modules \
-(kmi-crc-check.py, vendor_kernel_boot + vendor_dlkm + system_dlkm of \
-cp4a.261205.008.b2 and cp4a.261105.040.d1) has not been run on a build of \
-this recipe. Do not put a kernel from it on a device before it passes. \
+KMI checked on 14 Dec 2026: against the stock 4 KiB-page modules of \
+cp4a.261205.008.b2 and of cp4a.261105.040.d1 (vendor_kernel_boot 199, \
+vendor_dlkm 122 outside 16k-mode/, system_dlkm 71; 391 names, zsmalloc.ko \
+in two places) plus our hci_vhci.ko, \
+this recipe's Module.symvers gives 0 CRC mismatches and 0 unresolved \
+symbols (24,980 symbol uses). Not yet booted on a device. \
 "
 LICENSE = "GPL-2.0-only"
 LIC_FILES_CHKSUM = "file://COPYING;md5=6bc538ed5bd9a7fc9398086aedcd7e46"
@@ -70,6 +72,17 @@ gki_clear_oe_env() {
     unset HOSTCC HOSTCXX BUILD_CC BUILD_CXX MACHINE
     unset RUSTC RUST_TARGET_PATH CARGO CARGO_HOME
     export LIBCLANG_PATH="${@gki_libclang_path(d)}"
+    # Two settings Kleaf exports for every GKI build (kernel/build at
+    # main-kernel-2025: _setup_env.sh and kleaf/impl/kernel_env.bzl), without
+    # which the stock modules do not load. Measured on cubs:
+    #  - the kABI rules in android_kabi.h (reserved padding, declonly, ...)
+    #    only count with gendwarfksyms --stable; without it 2606 of the 3848
+    #    vmlinux symbols the stock modules use had a different CRC.
+    #  - rustc hashes its version string into every crate's symbol names;
+    #    Kleaf pins it, so without this all of rust_binder.ko's imports from
+    #    the kernel and core crates were unresolved.
+    export KBUILD_GENDWARFKSYMS_STABLE=1
+    export RUSTC_FORCE_RUSTC_VERSION=rustc-android
 }
 
 KERNEL_MAKE = "make -C ${S} O=${B} LLVM=1 LLVM_IAS=1 ARCH=arm64 ${@gki_rust_make_args(d)}"
@@ -111,6 +124,10 @@ do_configure() {
             done)
         [ -z "$missing" ] || \
             bbfatal "luneos_defconfig lines that did not survive into .config: $missing"
+        # A derived option, so the line check above cannot see it: with it on,
+        # the stock (unsigned, to us) vendor modules may fail with -EACCES.
+        ! grep -q '^CONFIG_MODULE_SIG_PROTECT=y$' ${B}/.config || \
+            bbfatal "CONFIG_MODULE_SIG_PROTECT is on; the stock vendor modules count as unsigned against this kernel"
     fi
 }
 
