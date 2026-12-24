@@ -11,6 +11,8 @@
 # HALIUM_LEGACY_EXTRA_FILES (and the matching HALIUM_LEGACY_BINDERIZED_HALS entry):
 #
 #   HALIUM_LEGACY_A9_CAMERA   camera provider, for a device with a camera HAL (camera.<board>.so)
+#   HALIUM_LEGACY_A9_CAMERA_IMPL  the implementation libraries the provider opens, for a vendor that has them
+#                             64-bit only
 #   HALIUM_LEGACY_A9_BT       Bluetooth service, for a device with a libbt-vendor.so
 #   HALIUM_LEGACY_A9_SENSORS  sensors service around the vendor's sensors.<board>.so, for sensorfw, which
 #                             only talks to a service
@@ -68,6 +70,14 @@ HALIUM_LEGACY_A9_CAMERA = " \
     ${HALIUM_LEGACY_A9_BIN}/bin/hw/android.hardware.camera.provider@2.4-service:/bin/hw/android.hardware.camera.provider@2.4-service:755 \
     camera-provider-wait.sh:/bin/camera-provider-wait.sh:755 \
     android.hardware.camera.provider@2.4-service.rc:/etc/init/android.hardware.camera.provider@2.4-service.rc:644 \
+"
+HALIUM_LEGACY_A9_CAMERA_IMPL = " \
+    ${HALIUM_LEGACY_A9_BIN}/lib/hw/android.hardware.camera.provider@2.4-impl.so:/lib/hw/android.hardware.camera.provider@2.4-impl.so:644 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/camera.device@1.0-impl.so:/lib/camera.device@1.0-impl.so:644 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/camera.device@3.2-impl.so:/lib/camera.device@3.2-impl.so:644 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/camera.device@3.3-impl.so:/lib/camera.device@3.3-impl.so:644 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/camera.device@3.4-impl.so:/lib/camera.device@3.4-impl.so:644 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/camera.device@3.4-external-impl.so:/lib/camera.device@3.4-external-impl.so:644 \
 "
 HALIUM_LEGACY_A9_BT = " \
     ${HALIUM_LEGACY_A9_BIN}/bin/hw/android.hardware.bluetooth@1.0-service:/bin/hw/android.hardware.bluetooth@1.0-service:755 \
