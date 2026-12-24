@@ -530,8 +530,9 @@ def set_soname(path, soname):
     subprocess.run([patchelf, "--set-soname", soname, path], check=True)
 
 
-# Libraries of the platform that vendor processes may link (LLNDK), so they need no copy in the vendor image.
-PLATFORM_SHIMS = ("liblog.so",)
+# Libraries of the platform that vendor processes may link (LLNDK, or the VNDK snapshot of the GSI), so they
+# need no copy in the vendor image.
+PLATFORM_SHIMS = ("liblog.so", "libutilscallstack.so")
 
 
 def _apply_shims(plan, stage, shim_lib, shim_targets, ld_shims, log):
@@ -542,6 +543,8 @@ def _apply_shims(plan, stage, shim_lib, shim_targets, ld_shims, log):
     DT_NEEDED entry of the library. Both are file names in the vendor image's /lib. The first may also be a
     program of /bin, and the second one of PLATFORM_SHIMS, a library every process can link: an old daemon
     that uses liblog without naming it as a dependency only ever started because Android 9 had loaded it.
+    With more fields, "<library>|<shim library>|<old library>...", the shim takes the place of dependencies
+    that nothing provides, and has what the library uses of them.
 
     shim_targets are libraries that get the generic shim (libhalium_legacy_shim.so, from shim_lib) as a
     dependency, when the vendor image has them: the framework copies a legacy vendor brings along want
@@ -569,6 +572,18 @@ def _apply_shims(plan, stage, shim_lib, shim_targets, ld_shims, log):
                 done = True
         return done
 
+    def remove_needed(name, soname, libdir):
+        done = False
+        for e in by_name.get(name, []):
+            if (libdir is None or elf_libdir(e[5]) == libdir) and soname in needed(e[5]):
+                subprocess.run([patchelf, "--remove-needed", soname, e[5]], check=True)
+                done = True
+        if done and not any(soname in needed(e[5]) for e in by_name[name]):
+            plan.unresolved.get(soname, set()).discard(name)
+            if not plan.unresolved.get(soname, True):
+                del plan.unresolved[soname]
+        return done
+
     present = [t for t in shim_targets if t in by_name]
     if present:
         if not shim_lib or not os.path.isfile(shim_lib):
@@ -583,10 +598,15 @@ def _apply_shims(plan, stage, shim_lib, shim_targets, ld_shims, log):
             if add_needed(t, name, elf_libdir(host)):
                 log("shim: %s now needs %s" % (t, name))
     for pair in ld_shims:
-        target, _, shim = pair.partition("|")
+        target, shim, *replaced = pair.split("|")
         if target not in by_name:
             log("ld shim: %s is not in the vendor image, skipping %s" % (target, pair))
-        elif shim not in by_name and shim in PLATFORM_SHIMS:
+            continue
+        for lib in replaced:
+            if not remove_needed(target, lib, elf_libdir(by_name[shim][0][5]) if shim in by_name else None):
+                raise RuntimeError("ld shim %s: %s does not need %s" % (pair, target, lib))
+            log("shim: %s no longer needs %s" % (target, lib))
+        if shim not in by_name and shim in PLATFORM_SHIMS:
             if add_needed(target, shim, None):
                 log("shim: %s now needs %s" % (target, shim))
         elif shim not in by_name:

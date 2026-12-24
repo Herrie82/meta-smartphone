@@ -91,7 +91,7 @@ HALIUM_LEGACY_GSI_PRUNE ?= ""
 
 # Revision of lib/halium/legacy_vendor.py. Bitbake does not track imported
 # modules, so a change there would reuse the old task output; bump this with it.
-HALIUM_LEGACY_REV ?= "39"
+HALIUM_LEGACY_REV ?= "40"
 
 # Shims for the Android 9/11 framework copies a legacy vendor brings along.
 #
@@ -105,6 +105,8 @@ HALIUM_LEGACY_SHIM_TARGETS ?= ""
 # Its linker loads the shim with the library; the Android 16 one does not, so the shim becomes a
 # dependency of the library itself. The first name may also be a program of /vendor/bin, and the second
 # liblog.so of the platform, for an old daemon that uses it without naming it as a dependency.
+# "<library>|<shim library>|<old library>..." also drops the dependency on libraries that nothing provides, for
+# a shim that has what is used of them.
 HALIUM_LEGACY_LD_SHIMS ?= ""
 HALIUM_LEGACY_SHIM_LIB ?= "${STAGING_LIBDIR}/halium-legacy/libhalium_legacy_shim.so"
 DEPENDS += "${@'halium-legacy-shim patchelf-native' if (d.getVar('HALIUM_LEGACY_SHIM_TARGETS') or d.getVar('HALIUM_LEGACY_LD_SHIMS')) else ''}"
