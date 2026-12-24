@@ -216,6 +216,13 @@ HALIUM_LEGACY_BYTE_PATCHES = " \
     /lib/libui_ext.so:51cc:8820:9020 \
     /lib/libui_ext.so:5298:8820:9020 \
 "
+# The camera HAL says that the front camera (S5K4H7) is mounted at 90 degrees, which turns its picture upside
+# down; the interface of the older Android versions says 270, and that is right. "movs r0, #90; add r1, sp, #640;
+# str r0, [sp, #640]; mov r0, r5" becomes "movw r3, #270; add r1, sp, #640; str r3, [r1]": r0 already is the
+# object, which the constructor called before this returns.
+HALIUM_LEGACY_BYTE_PATCHES += " \
+    /lib/libcam.halsensor.so:2f514:5a20a0a9a0902846:40f20e13a0a90b60 \
+"
 
 do_install:append() {
     install -d ${D}${sysconfdir}/systemd/system.conf.d
