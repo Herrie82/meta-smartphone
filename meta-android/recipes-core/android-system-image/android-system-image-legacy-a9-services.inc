@@ -14,6 +14,10 @@
 #   HALIUM_LEGACY_A9_BT       Bluetooth service, for a device with a libbt-vendor.so
 #   HALIUM_LEGACY_A9_SENSORS  sensors service around the vendor's sensors.<board>.so, for sensorfw, which
 #                             only talks to a service
+#   HALIUM_LEGACY_A9_GNSS     GNSS service around the vendor's gps.<board>.so, in place of a 64-bit one
+#   HALIUM_LEGACY_A9_MTK_RIL  rild for the mtk-ril.so of an Android 7 MediaTek vendor, whose own mtkrild speaks
+#                             the socket protocol of that time. Its librilmtk.so takes the place of the
+#                             vendor's and needs that one as librilimp.so (HALIUM_LEGACY_RENAME_LIBS).
 #   HALIUM_LEGACY_A9_CONFIGSTORE  32-bit configstore service in place of a 64-bit one the vendor has
 #   HALIUM_LEGACY_A9_VNDSERVICEMANAGER  the same for vndservicemanager, with the libselinux_stubs.so that the
 #                             GSI's init.halium.rc preloads into it. That file defines the service, whatever
@@ -74,6 +78,15 @@ HALIUM_LEGACY_A9_SENSORS = " \
     ${HALIUM_LEGACY_A9_BIN}/bin/hw/android.hardware.sensors@1.0-service:/bin/hw/android.hardware.sensors@1.0-service:755 \
     ${HALIUM_LEGACY_A9_BIN}/lib/hw/android.hardware.sensors@1.0-impl.so:/lib/hw/android.hardware.sensors@1.0-impl.so:644 \
     android.hardware.sensors@1.0-service.rc:/etc/init/android.hardware.sensors@1.0-service.rc:644 \
+"
+HALIUM_LEGACY_A9_GNSS = " \
+    ${HALIUM_LEGACY_A9_BIN}/bin/hw/android.hardware.gnss@1.0-service:/bin/hw/android.hardware.gnss@1.0-service:755:replace \
+    ${HALIUM_LEGACY_A9_BIN}/lib/hw/android.hardware.gnss@1.0-impl.so:/lib/hw/android.hardware.gnss@1.0-impl.so:644 \
+"
+HALIUM_LEGACY_A9_MTK_RIL = " \
+    ${HALIUM_LEGACY_A9_BIN}/bin/hw/rild_mtk:/bin/hw/rild:755:replace \
+    ${HALIUM_LEGACY_A9_BIN}/lib/librilmtk.so:/lib/librilmtk.so:644 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/librilutils.so:/lib/librilutils.so:644 \
 "
 HALIUM_LEGACY_A9_CONFIGSTORE = " \
     ${HALIUM_LEGACY_A9_BIN}/bin/hw/android.hardware.configstore@1.1-service:/bin/hw/android.hardware.configstore@1.1-service:755:replace \
