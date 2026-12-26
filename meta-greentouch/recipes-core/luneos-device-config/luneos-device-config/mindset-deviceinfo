@@ -58,6 +58,13 @@ deviceinfo_has_camera="false"
 # satisfy.
 deviceinfo_hybris_prefer_vndk="1"
 
+# The fuel gauge driver exports charge_full from its reference profile table
+# (2946 mAh, correct for this device) but charge_full_design ten times too small
+# (294000 uAh instead of 2946000 uAh). Set both, so nyx and batteryd see a
+# consistent picture.
+deviceinfo_battery_full_capacity_mah="2946"
+deviceinfo_battery_design_capacity_mah="2946"
+
 # Double tap to wake. The Silead touch controller detects the double tap
 # itself while it dozes, and the driver (kernel branch from c2e646e26478)
 # reports it as KEY_WAKEUP (143, nyx's default) from the touchscreen's input
