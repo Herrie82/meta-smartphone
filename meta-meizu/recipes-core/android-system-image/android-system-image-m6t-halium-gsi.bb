@@ -261,6 +261,16 @@ HALIUM_LEGACY_EXTRA_FILES += " \
     m6t-gfx-props.rc:/etc/init/m6t-gfx-props.rc:644 \
 "
 
+# The keymaster, whose keys live in the Microtrust secure world that m6t-teei.service starts. The implementation
+# library needs libsoftkeymasterdevice.so of the VNDK, which only a vendor process may load, so it runs as a
+# service, and the manifest says hwbinder. keystore.mt6750.so (ro.hardware.keystore in m6t-gfx-props.rc; without
+# it the service falls back to keys in software) links a logger the Halium 9 build lacks. imsg_log_shim.c is one.
+HALIUM_LEGACY_EXTRA_FILES += " \
+    ${HALIUM_LEGACY_A9_KEYMASTER} \
+    ${M6T_SHIMS}/libimsg_log.so:/lib/libimsg_log.so:644 \
+"
+HALIUM_LEGACY_LD_SHIMS += "keystore.mt6750.so|liblog.so"
+
 # The MT6750 audio HAL (audio.primary.mt6750.so, via libmedia -> libgui) hard-links three
 # HIDL leaf libraries - android.hardware.configstore@1.0 / @1.1 / -utils. The Android 16
 # GSI provides those only from its com.android.vndk.v28 APEX, which lives in /system_ext/apex

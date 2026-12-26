@@ -1,0 +1,6 @@
+# The AOSP keymaster service around the vendor's legacy keystore.<board>.so. The implementation library needs
+# libraries of the VNDK that only a vendor process may load, so no system process can open it by itself.
+service vendor.keymaster-3-0 /vendor/bin/hw/android.hardware.keymaster@3.0-service
+    class early_hal
+    user system
+    group system drmrpc
