@@ -1,6 +1,7 @@
 require recipes-kernel/linux/linux.inc
 require recipes-kernel/linux/halium-kernel.inc
 require recipes-kernel/linux/halium-kernel-3.4.inc
+require recipes-kernel/linux/waydroid-kernel.inc
 
 DESCRIPTION = "Linux kernel for HP Touchpad (Halium based)"
 
@@ -32,7 +33,10 @@ KERNEL_HAS_RENAMEAT2 = "1"
 #    WebAppMgr used half a core at idle;
 #  - msm_camera returns error_code 0 for a real frame (HP's camera blob leaves it uninitialized);
 #  - the touch input boost driver left out: it changed the cpufreq policy synchronously on every touch
-#    and boots hung behind it. tenderloin-touch-boost uses the interactive governor's boostpulse instead.
+#    and boots hung behind it. tenderloin-touch-boost uses the interactive governor's boostpulse instead;
+#  - ptys opened through a /dev/ptmx outside devpts (Waydroid bind-mounts the container's) go to the
+#    devpts beside it, not the host's;
+#  - memfd_create() and file sealing with F_SEAL_FUTURE_WRITE, which Android 17's hwui and libcutils use.
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=herrie/tenderloin-3.4-gsi;protocol=https"
 
 CMDLINE = "androidboot.selinux=permissive  androidboot.hardware=tenderloin"
@@ -55,7 +59,7 @@ do_deploy[depends] += "initramfs-android-image:do_image_complete"
 DEPENDS += "u-boot-mkimage-native"
 KERNEL_OUTPUT ?= "${KERNEL_OUTPUT_DIR}/${KERNEL_IMAGETYPE}"
 
-SRCREV = "d385372248dd1e096fc69aa443a7b92474d7f6f5"
+SRCREV = "85463961d90cb74ecbc9dccdeb5c333714e2cf84"
 
 LINUX_VERSION = "3.4.113"
 PV = "${LINUX_VERSION}+git"

@@ -1,6 +1,7 @@
 require recipes-kernel/linux/linux.inc
 require recipes-kernel/linux/halium-kernel.inc
 require recipes-kernel/linux/halium-kernel-3.4.inc
+require recipes-kernel/linux/waydroid-kernel.inc
 
 SECTION = "kernel"
 
@@ -28,10 +29,15 @@ do_configure:prepend() {
     cp -v -f ${S}/arch/arm/configs/lineageos_mako_defconfig ${WORKDIR}/defconfig
 }
 
-SRCREV = "ba2e7ab831026ab602da6db83a54261117f169e5"
-
-# The 64-bit time clock calls (see halium-kernel-3.4.inc).
-KERNEL_ADD_CLOCK_TIME64 = "1"
+# Commits on top of the branch's base: renameat2 and clock_gettime64/clock_getres_time64
+# (halium-kernel-3.4.inc's two patches, as commits), and
+# "pty: open a ptmx outside devpts on the devpts beside it": Waydroid bind-mounts the container's
+# /dev/ptmx from outside its devpts, and on kernels before 4.7 every pty opened there landed in the
+# host's devpts instead.
+# "mm: shmem: memfd_create() and file sealing, with F_SEAL_FUTURE_WRITE", which Android 17's hwui
+# and libcutils use for bitmaps and shared memory.
+SRCREV = "8d26dd32cdfa6dd44531a3268ad085c787b2b250"
+KERNEL_HAS_RENAMEAT2 = "1"
 
 LINUX_VERSION = "3.4.113"
 PV = "${LINUX_VERSION}+git"

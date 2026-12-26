@@ -7,6 +7,7 @@ require recipes-kernel/linux/halium-kernel.inc
 # rewrite for the buildpaths check. Its renameat2 patch is only for machines that set
 # HALIUM_LEGACY_GSI, which this one does not: this kernel has renameat2 already.
 require recipes-kernel/linux/halium-kernel-3.4.inc
+require recipes-kernel/linux/waydroid-kernel.inc
 
 SECTION = "kernel"
 
@@ -34,7 +35,12 @@ on Halium, built from vlw's LineageOS 18.1 branch"
 # powered at display off and a double tap is reported as KEY_WAKEUP.
 # "zinitix_bt541: hold the interrupt over system suspend" keeps that
 # interrupt off the suspended i2c bus.
-SRCREV = "5a81731a41b8cf97cc282611d041bbb33110611e"
+# "mm: shmem: add F_SEAL_FUTURE_WRITE" (the tree has memfd and the other seals; Android 17's hwui seals
+# immutable bitmaps with it) and
+# "pty: open a ptmx outside devpts on the devpts beside it": Waydroid bind-mounts the container's
+# /dev/ptmx from outside its devpts, and on kernels before 4.7 every pty opened there landed in the
+# host's devpts instead.
+SRCREV = "9071845e2afb10f4f2e09ce598189d308caa2e35"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=a3-2015/3.10/lineage-18.1;protocol=https \
            file://luneos.cfg \

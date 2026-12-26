@@ -84,6 +84,12 @@ waydroid_kernel_config() {
     # so this file stands alone.
     waydroid_kernel_conf OVERLAY_FS y
 
+    # LXC clones every namespace the configuration does not keep, and Waydroid's keeps none:
+    # without the IPC namespace lxc-start fails. Some Halium configs leave System V IPC off,
+    # since the Halium container itself keeps the host's.
+    waydroid_kernel_conf SYSVIPC y
+    waydroid_kernel_conf IPC_NS y
+
     # sw_sync, bind-mounted into the container for the hwcomposer path.
     waydroid_kernel_conf SW_SYNC y
 

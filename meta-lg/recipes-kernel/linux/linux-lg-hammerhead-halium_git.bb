@@ -60,8 +60,6 @@ S = "${UNPACKDIR}/${BP}"
 #    lost SHA operations and stalled calls; a test of concurrent AF_ALG hashes on one tfm got
 #    wrong digests and stuck requests before, none in 1.6 million checked results after.
 KERNEL_HAS_RENAMEAT2 = "1"
-# The 64-bit time clock calls (see halium-kernel-3.4.inc).
-KERNEL_ADD_CLOCK_TIME64 = "1"
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=herrie/hammerhead-3.4-gsi;protocol=https"
 
 do_configure:prepend() {
@@ -82,7 +80,13 @@ do_configure:append() {
 # /sys/android_touch/doubletap2wake at 1 the touch controller and the panel it
 # is part of stay awake at display off, and a double tap is reported as
 # KEY_WAKEUP from the touchscreen's input device.
-SRCREV = "8e315051035fc953908e0c282026ef071215179b"
+# "pty: open a ptmx outside devpts on the devpts beside it": Waydroid bind-mounts the container's
+# /dev/ptmx from outside its devpts, and on kernels before 4.7 every pty opened there landed in the
+# host's devpts instead.
+# "ARM: add clock_gettime64 and clock_getres_time64" (halium-kernel-3.4.inc's patch, as a commit) and
+# "mm: shmem: memfd_create() and file sealing, with F_SEAL_FUTURE_WRITE", which Android 17's hwui and
+# libcutils use for bitmaps and shared memory.
+SRCREV = "2edb59a29d02d94c9d91a909300db637081caefa"
 
 LINUX_VERSION = "3.4.0"
 PV = "${LINUX_VERSION}+git"
