@@ -17,10 +17,11 @@ MANIFEST="$LXC_ROOTFS_PATH/system/etc/vintf/manifest.xml"
 [ -f "$MANIFEST" ] || exit 0
 grep -q softwareonly "$MANIFEST" || exit 0
 
-# A vendor image that really ships the 3.0 service can honour the declaration;
-# leave those devices alone.
+# A vendor image whose 3.0 service really registers "softwareonly" can honour
+# the declaration; leave those devices alone. AOSP's own service registers only
+# "default", so its presence alone says nothing.
 for f in "$LXC_ROOTFS_PATH"/vendor/bin/hw/android.hardware.keymaster@3.0-service*; do
-    [ -e "$f" ] && exit 0
+    [ -e "$f" ] && grep -q softwareonly "$f" && exit 0
 done
 
 mkdir -p /run/lxc-android
