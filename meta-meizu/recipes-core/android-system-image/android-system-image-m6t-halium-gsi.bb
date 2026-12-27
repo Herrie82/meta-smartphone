@@ -1,20 +1,27 @@
-# The 16.0 GSI on the Meizu M6T, whose Halium 9 build predates Treble.
+# The shared GSI on the Meizu M6T, whose Halium 9 build predates Treble.
 #
 # The M6T never had a /vendor partition: its Halium 9 build (LineageOS 16.0, built
 # from source in /media/herrie/HaliumDisk/9.0) is one monolithic system-as-root
-# system.img with the MT6750 vendor payload under /system/vendor. This recipe derives
-# a Treble vendor.img from that image (see android-system-image-legacy-gsi.inc and
-# lib/halium/legacy_vendor.py) and ships it beside the plain 16.0 GSI.
+# system.img with the MT6750 vendor payload under /system/vendor. A Treble vendor.img
+# was derived from that image (see android-system-image-legacy-gsi.inc and
+# lib/halium/legacy_vendor.py), published to the halium-images release, and is fetched
+# here by sha and used with the plain, shared GSI.
 require recipes-core/android-system-image/android-system-image-legacy-gsi.inc
 require recipes-core/android-system-image/android-system-image-legacy-a9-services.inc
 
 COMPATIBLE_MACHINE = "m6t-halium"
 
-# The M6T's vendor is derived here from the device system.img: it patches the GSI with the
-# modem's /protect_f and /protect_s links, so it is not a vendor-image-only port and cannot
-# use the published-vendor.img path (HALIUM_LEGACY_VENDOR_SHA256). The device tarball is
-# published next to the GSI; a ready-made vendor.img (m6t-halium-vendor.img) sits in the same
-# release for flashing.
+# The M6T uses the published-vendor.img path: the derived vendor.img is fetched from the
+# halium-images release by sha (HALIUM_LEGACY_VENDOR_SHA256) and used with the plain,
+# shared GSI, which stays pristine so it can ride shared-GSI OTAs. The modem's
+# /protect_f and /protect_s root links, which the stock GSI has no directory for, are
+# created at boot by the container-root overlay (ANDROID_ROOT_OVERLAY, see pre-start.sh)
+# instead of being patched into - and so pinning - the GSI image. The guard in
+# legacy-gsi.inc then requires HALIUM_LEGACY_GSI_AUTODETECT = "0" and no GSI_LINKS.
+HALIUM_LEGACY_VENDOR_SHA256 = "9f14412a3b792b42446e2c9fec09347ec5a803389eccc15a51ce690e128c514d"
+HALIUM_LEGACY_GSI_AUTODETECT = "0"
+
+# The vendor's derivation source and the m6t-halium-vendor.img for flashing live in the same release.
 HALIUM_LEGACY_DEVICE_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261220/M6T-halium-device.tar.gz"
 HALIUM_LEGACY_DEVICE_SHA256 = "6e9481cd45e0064f7b9f138c150979f1c2f3cc655da6e708942ca977bdbc1416"
 
@@ -122,10 +129,8 @@ HALIUM_LEGACY_LD_SHIMS += " \
 # MediaTek's libnetutils had. ccci_fsd looks for the modem's protected files in /protect_f and /protect_s.
 HALIUM_LEGACY_RENAME_LIBS = "librilmtk.so:librilimp.so"
 HALIUM_LEGACY_LD_SHIMS += "mtk-ril.so|libm6t_ril_shim.so"
-HALIUM_LEGACY_GSI_LINKS = " \
-    /protect_f:/mnt/vendor/protect_f \
-    /protect_s:/mnt/vendor/protect_s \
-"
+# /protect_f and /protect_s are no longer linked into the GSI (that would pin the shared
+# image); the container-root overlay (ANDROID_ROOT_OVERLAY) creates them at boot.
 # Nothing may start stop_modem: it is a service that waits for a property, and start-android-hals.sh starts those.
 HALIUM_LEGACY_SKIP_SERVICES += "ril-daemon start_modem stop_modem audio-daemon"
 
