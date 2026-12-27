@@ -99,6 +99,8 @@ HALIUM_LEGACY_A9_GNSS = " \
 "
 HALIUM_LEGACY_A9_KEYMASTER = " \
     ${HALIUM_LEGACY_A9_BIN}/bin/hw/android.hardware.keymaster@3.0-service:/bin/hw/android.hardware.keymaster@3.0-service:755 \
+    ${HALIUM_LEGACY_A9_BIN}/lib/libkeymaster3device.so:/lib/libkeymaster3device.so:644:replace \
+    ${HALIUM_LEGACY_A9_BIN}/lib/hw/android.hardware.keymaster@3.0-impl.so:/lib/hw/android.hardware.keymaster@3.0-impl.so:644:replace \
     android.hardware.keymaster@3.0-service.rc:/etc/init/android.hardware.keymaster@3.0-service.rc:644 \
 "
 HALIUM_LEGACY_A9_MTK_RIL = " \
