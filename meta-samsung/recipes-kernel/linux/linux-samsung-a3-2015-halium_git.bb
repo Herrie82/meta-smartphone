@@ -40,7 +40,7 @@ on Halium, built from vlw's LineageOS 18.1 branch"
 # "pty: open a ptmx outside devpts on the devpts beside it": Waydroid bind-mounts the container's
 # /dev/ptmx from outside its devpts, and on kernels before 4.7 every pty opened there landed in the
 # host's devpts instead.
-SRCREV = "9071845e2afb10f4f2e09ce598189d308caa2e35"
+SRCREV = "9dc39119c612cc22dd4a3b618010064e8139fdce"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=a3-2015/3.10/lineage-18.1;protocol=https \
            file://luneos.cfg \

@@ -86,7 +86,7 @@ do_configure:append() {
 # "ARM: add clock_gettime64 and clock_getres_time64" (halium-kernel-3.4.inc's patch, as a commit) and
 # "mm: shmem: memfd_create() and file sealing, with F_SEAL_FUTURE_WRITE", which Android 17's hwui and
 # libcutils use for bitmaps and shared memory.
-SRCREV = "2edb59a29d02d94c9d91a909300db637081caefa"
+SRCREV = "b5cf9801f7be7b5d1964c2f2f4ae88f1c152569d"
 
 LINUX_VERSION = "3.4.0"
 PV = "${LINUX_VERSION}+git"

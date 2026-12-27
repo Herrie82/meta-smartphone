@@ -59,7 +59,7 @@ do_deploy[depends] += "initramfs-android-image:do_image_complete"
 DEPENDS += "u-boot-mkimage-native"
 KERNEL_OUTPUT ?= "${KERNEL_OUTPUT_DIR}/${KERNEL_IMAGETYPE}"
 
-SRCREV = "85463961d90cb74ecbc9dccdeb5c333714e2cf84"
+SRCREV = "4f34cc046fdb1745fdee7aaa2eacc0cef84e7f8c"
 
 LINUX_VERSION = "3.4.113"
 PV = "${LINUX_VERSION}+git"
