@@ -16,7 +16,10 @@ source from Google/LG"
 # 3.4 the DT path uses CONFIG_CMDLINE only when the bootloader passes no command
 # line at all - CMDLINE_EXTEND is honoured on the ATAGS path alone. Checked on a
 # booted device: /proc/config.gz had the flags, /proc/cmdline did not.
-ANDROID_BOOTIMG_CMDLINE = "androidboot.hardware=hammerhead user_debug=31 maxcpus=2 msm_watchdog_v2.enable=1 systemd.unified_cgroup_hierarchy=0 SYSTEMD_CGROUP_ENABLE_LEGACY_FORCE=1"
+# vmalloc=400M: binder reserves about 1 MB of vmalloc space per process and
+# device, and with Waydroid's container next to Halium's the default 240 MB ran
+# out, so new Android processes could not map binder and aborted.
+ANDROID_BOOTIMG_CMDLINE = "androidboot.hardware=hammerhead user_debug=31 maxcpus=2 msm_watchdog_v2.enable=1 systemd.unified_cgroup_hierarchy=0 SYSTEMD_CGROUP_ENABLE_LEGACY_FORCE=1 vmalloc=400M"
 ANDROID_BOOTIMG_KERNEL_RAM_BASE = "0x00008000"
 ANDROID_BOOTIMG_RAMDISK_RAM_BASE = "0x02900000"
 ANDROID_BOOTIMG_SECOND_RAM_BASE = "0x00f00000"
@@ -86,7 +89,7 @@ do_configure:append() {
 # "ARM: add clock_gettime64 and clock_getres_time64" (halium-kernel-3.4.inc's patch, as a commit) and
 # "mm: shmem: memfd_create() and file sealing, with F_SEAL_FUTURE_WRITE", which Android 17's hwui and
 # libcutils use for bitmaps and shared memory.
-SRCREV = "b5cf9801f7be7b5d1964c2f2f4ae88f1c152569d"
+SRCREV = "edc1d14716cee3dcfb078dcb9f389ff0e236b903"
 
 LINUX_VERSION = "3.4.0"
 PV = "${LINUX_VERSION}+git"
