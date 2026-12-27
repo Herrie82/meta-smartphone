@@ -10,9 +10,12 @@ require recipes-core/android-system-image/android-system-image-legacy-a9-service
 
 COMPATIBLE_MACHINE = "m6t-halium"
 
-# No vendor.img has been published for the M6T yet, so it is derived here from the
-# device system.img. The image is a local from-source build; point at it directly.
-HALIUM_LEGACY_DEVICE_URL = "file:///media/herrie/HaliumDisk/9.0/M6T-halium-device.tar.gz"
+# The M6T's vendor is derived here from the device system.img: it patches the GSI with the
+# modem's /protect_f and /protect_s links, so it is not a vendor-image-only port and cannot
+# use the published-vendor.img path (HALIUM_LEGACY_VENDOR_SHA256). The device tarball is
+# published next to the GSI; a ready-made vendor.img (m6t-halium-vendor.img) sits in the same
+# release for flashing.
+HALIUM_LEGACY_DEVICE_URL = "https://github.com/webOS-ports/halium-images/releases/download/halium-luneos-20261220/M6T-halium-device.tar.gz"
 HALIUM_LEGACY_DEVICE_SHA256 = "6e9481cd45e0064f7b9f138c150979f1c2f3cc655da6e708942ca977bdbc1416"
 
 # A from-source Android 9 build links its vendor against VNDK 28.
