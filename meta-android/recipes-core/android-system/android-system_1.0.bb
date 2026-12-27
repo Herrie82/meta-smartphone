@@ -2,9 +2,15 @@ DESCRIPTION = "System configuration and startup scripts for the Android compatib
 LICENSE = "GPL-3.0-only"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/GPL-3.0-only;md5=c79ff39f19dfec6d293b95dea7b07891"
 
-PR = "r29"
+PR = "r30"
 
 PACKAGE_ARCH = "${MACHINE_ARCH}"
+
+# Opt-in (per machine): give the Android container root a writable tmpfs overlay
+# so a device whose vendor needs root-level paths the stock GSI has no directory
+# for (e.g. MediaTek /protect_f, /protect_s) can create them at boot instead of
+# baking them into - and so pinning - the shared GSI image. See pre-start.sh.
+ANDROID_ROOT_OVERLAY ?= "0"
 
 # For some of the operations inside our setup script we need "real" sed!
 # parse-android-dynparts + dmsetup are what map the Android "super" partition;
@@ -218,6 +224,12 @@ do_install() {
     sed -i -e "s|@LXC_ARCH@|${LXC_ARCH}|" ${D}${localstatedir}/lib/lxc/android/config
     sed -i -e "s|@LXC_KEEP_NS@|${ANDROID_LXC_KEEP_NS}|" ${D}${localstatedir}/lib/lxc/android/config
     install -m 0755 ${UNPACKDIR}/pre-start.sh ${D}${localstatedir}/lib/lxc/android/
+
+    # Marker read by pre-start.sh: when present, the container root gets a
+    # writable tmpfs overlay (the GSI image itself stays read-only and pristine).
+    if [ "${ANDROID_ROOT_OVERLAY}" = "1" ]; then
+        touch ${D}${localstatedir}/lib/lxc/android/.writable-root-overlay
+    fi
     install -m 0755 ${UNPACKDIR}/post-stop.sh ${D}${localstatedir}/lib/lxc/android/
 
     install -d ${D}${localstatedir}/lib/lxc/android/pre-start.d

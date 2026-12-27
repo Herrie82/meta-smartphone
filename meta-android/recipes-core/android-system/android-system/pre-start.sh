@@ -1,6 +1,20 @@
 #!/bin/sh
 
 if [ -e /android/init ]; then
+	# --- writable tmpfs overlay on the container root (opt-in via marker) ------
+	# A GSI is loop-mounted read-only, so a device whose vendor needs root-level
+	# paths the stock GSI lacks (MediaTek /protect_f, /protect_s) had to bake
+	# symlinks into the GSI image. Instead give the root a tmpfs overlay: the GSI
+	# stays pristine (writes go to RAM, dropped each boot) and the links are made
+	# below. lowerdir is a private bind of the bare rootfs, distinct from the
+	# overlay mountpoint. Done before the sub-mounts are bound in.
+	if [ -e /var/lib/lxc/android/.writable-root-overlay ] && ! mountpoint -q /run/aroot/lower; then
+		mkdir -p /run/aroot/lower /run/aroot/upper /run/aroot/work
+		mount --bind "$LXC_ROOTFS_PATH" /run/aroot/lower &&
+		mount -t overlay android-root -o lowerdir=/run/aroot/lower,upperdir=/run/aroot/upper,workdir=/run/aroot/work "$LXC_ROOTFS_PATH" &&
+		echo "pre-start: writable tmpfs overlay on container root" ||
+		echo "pre-start: WARNING root overlay failed; continuing read-only"
+	fi
 	echo "System-as-root, only bind-mounting sub-mounts of /android/"
 	cat /proc/self/mounts | while read line; do
 		set -- $line
@@ -9,6 +23,17 @@ if [ -e /android/init ]; then
 		desired_mount=${2/\/android/}
 		mount --bind $2 $LXC_ROOTFS_PATH/$desired_mount
 	done
+
+	# MediaTek factory partitions the stock GSI has no directory for. mount-android.sh
+	# has mounted them under /mnt/vendor; link them at the root (into the overlay upper).
+	if mountpoint -q /run/aroot/lower 2>/dev/null; then
+		for p in protect_f protect_s; do
+			if mountpoint -q "/mnt/vendor/$p" 2>/dev/null; then
+				rm -rf "$LXC_ROOTFS_PATH/$p" 2>/dev/null
+				ln -s "/mnt/vendor/$p" "$LXC_ROOTFS_PATH/$p" && echo "pre-start: linked /$p -> /mnt/vendor/$p"
+			fi
+		done
+	fi
 
 	rm -rf /dev/__properties__
 	mkdir -p /dev/__properties__
@@ -67,7 +92,12 @@ fi
 # Hooks that rewrite init.rc can only work when the Android image is writable.
 # A GSI is loop-mounted read-only unless .writable_device_image is set, so tell
 # the hooks which case they are in rather than letting each one fail at sed.
-if [ -w "$LXC_ROOTFS_PATH/init.rc" ]; then
+if [ -e /var/lib/lxc/android/.writable-root-overlay ]; then
+    # The root overlay exists only to carry the vendor's root symlinks above.
+    # Leave init.rc behaviour as on a read-only GSI (the GSI image is untouched),
+    # so the init.rc-patching hooks still skip and Android remounts / ro itself.
+    LXC_ROOTFS_WRITABLE=0
+elif [ -w "$LXC_ROOTFS_PATH/init.rc" ]; then
     LXC_ROOTFS_WRITABLE=1
 else
     LXC_ROOTFS_WRITABLE=0
