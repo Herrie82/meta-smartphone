@@ -27,6 +27,16 @@ if [ -e /android/init ]; then
     done
 
     umount /mnt/vendor/persist
+
+    # Tear down the writable root overlay that pre-start set up, so a later
+    # start re-creates it fresh rather than stacking on a stale one - and so
+    # the read-only GSI loop device is not left pinned via /run/aroot/lower.
+    # The sub-mounts that sat on top of the overlay are already unmounted above.
+    if mountpoint -q /run/aroot/lower 2>/dev/null; then
+        umount "$LXC_ROOTFS_PATH" 2>/dev/null || umount -l "$LXC_ROOTFS_PATH" 2>/dev/null
+        umount /run/aroot/lower 2>/dev/null || umount -l /run/aroot/lower 2>/dev/null
+        rm -rf /run/aroot
+    fi
 else
     umount --recursive $LXC_ROOTFS_PATH
 fi
