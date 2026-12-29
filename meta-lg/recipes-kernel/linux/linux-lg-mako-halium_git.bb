@@ -36,7 +36,10 @@ do_configure:prepend() {
 # host's devpts instead.
 # "mm: shmem: memfd_create() and file sealing, with F_SEAL_FUTURE_WRITE", which Android 17's hwui
 # and libcutils use for bitmaps and shared memory.
-SRCREV = "8d26dd32cdfa6dd44531a3268ad085c787b2b250"
+# "rtnetlink: skip attributes the kernel does not know" and "ipv4, ipv6: report address flags in
+# IFA_FLAGS": Android's network stack sends IFA_FLAGS when it sets an address and ignores address
+# messages without it, so Waydroid's Android had no IPv4 address and no route.
+SRCREV = "93d9d2166acd4d8f936d83269392fa3fd98946b0"
 KERNEL_HAS_RENAMEAT2 = "1"
 
 LINUX_VERSION = "3.4.113"

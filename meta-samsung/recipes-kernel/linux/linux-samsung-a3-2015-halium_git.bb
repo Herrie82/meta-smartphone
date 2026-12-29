@@ -40,7 +40,9 @@ on Halium, built from vlw's LineageOS 18.1 branch"
 # "pty: open a ptmx outside devpts on the devpts beside it": Waydroid bind-mounts the container's
 # /dev/ptmx from outside its devpts, and on kernels before 4.7 every pty opened there landed in the
 # host's devpts instead.
-SRCREV = "9dc39119c612cc22dd4a3b618010064e8139fdce"
+# "ipv4, ipv6: report address flags in IFA_FLAGS": Android's network stack ignores address messages
+# without IFA_FLAGS, so Waydroid's Android never saw the address it set and had no route.
+SRCREV = "123fd832e986ba5d6c11fe32d1afbbc266b8f9d6"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=a3-2015/3.10/lineage-18.1;protocol=https \
            file://luneos.cfg \

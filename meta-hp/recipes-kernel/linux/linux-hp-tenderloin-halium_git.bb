@@ -59,7 +59,10 @@ do_deploy[depends] += "initramfs-android-image:do_image_complete"
 DEPENDS += "u-boot-mkimage-native"
 KERNEL_OUTPUT ?= "${KERNEL_OUTPUT_DIR}/${KERNEL_IMAGETYPE}"
 
-SRCREV = "4f34cc046fdb1745fdee7aaa2eacc0cef84e7f8c"
+# "rtnetlink: skip attributes the kernel does not know" and "ipv4, ipv6: report address flags in
+# IFA_FLAGS": Android's network stack sends IFA_FLAGS when it sets an address and ignores address
+# messages without it, so Waydroid's Android had no IPv4 address and no route.
+SRCREV = "3cd1ba2e465198b88d3263509abc6c8460bc68d6"
 
 LINUX_VERSION = "3.4.113"
 PV = "${LINUX_VERSION}+git"

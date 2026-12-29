@@ -51,7 +51,9 @@ Spreadtrum SC7730S) on Halium, built from the community sc8830 hybris-14.1 tree"
 # Round 49 (11 Dec 2026): gen-panel writes the backlight level into the VX5B3D register value (bytes 7-8 of the
 # set-brightness command), not into its header byte, so the brightness slider works.
 # goyavewifi-STATUS.md says what each one fixes.
-SRCREV = "c626e16964e075f67a343dcfb2a1bdb52f48b0f6"
+# "ipv4, ipv6: report address flags in IFA_FLAGS": Android's network stack ignores address messages
+# without IFA_FLAGS, so Waydroid's Android never saw the address it set and had no route.
+SRCREV = "58a3e639c190361377c023beee2e06c003479a4e"
 
 SRC_URI = "git://github.com/shr-distribution/linux.git;branch=goyavewifi/3.10/hybris-14.1;protocol=https \
            file://lineage_goyavewifi_defconfig \
