@@ -94,7 +94,10 @@ do_configure:append() {
 # "ARM: add clock_gettime64 and clock_getres_time64" (halium-kernel-3.4.inc's patch, as a commit) and
 # "mm: shmem: memfd_create() and file sealing, with F_SEAL_FUTURE_WRITE", which Android 17's hwui and
 # libcutils use for bitmaps and shared memory.
-SRCREV = "edc1d14716cee3dcfb078dcb9f389ff0e236b903"
+# "rtnetlink: skip attributes the kernel does not know" and "ipv4, ipv6: report address flags in
+# IFA_FLAGS": Android's network stack sends IFA_FLAGS when it sets an address and ignores address
+# messages without it, so Waydroid's Android had no IPv4 address and no route.
+SRCREV = "fd1730390be51badc0b04ac68b6c17443d7602d6"
 
 LINUX_VERSION = "3.4.0"
 PV = "${LINUX_VERSION}+git"
