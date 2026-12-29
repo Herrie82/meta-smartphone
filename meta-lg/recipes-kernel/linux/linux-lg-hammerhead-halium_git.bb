@@ -76,6 +76,11 @@ do_configure:prepend() {
 do_configure:append() {
     halium_kernel_conf DIAG_CHAR y
     halium_kernel_conf DIAG_OVER_USB y
+    # Swap in RAM. The tree has zram and zsmalloc, but the defconfig leaves them off, and with
+    # Waydroid next to Halium's Android this 2 GB phone ran out of memory without any swap.
+    halium_kernel_conf ZSMALLOC y
+    halium_kernel_conf ZRAM y
+    halium_kernel_conf ZRAM_LZ4_COMPRESS y
     oe_runmake_call olddefconfig || oe_runmake oldnoconfig
 }
 
