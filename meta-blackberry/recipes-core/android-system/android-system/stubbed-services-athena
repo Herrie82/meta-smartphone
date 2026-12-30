@@ -1,0 +1,22 @@
+# BlackBerry KEY2 (athena; its vendor calls itself bbf100). One container-relative
+# path per line; see 50-stub-services for the format.
+
+# The vendor's QDCM display calibration makes the whole display look grey and
+# washed out, as if a translucent layer lay over it (meta-webos-ports #873).
+# Screenshots look normal, because it is applied after composition. With the
+# file there the display HAL logs
+#   HWCDisplay::HandleColorModeTransform: Setting Color Mode = 7 ...
+# and with an empty file in its place
+#   HWCDisplay::PopulateColorModes: GetColorModeCount failed, use native color mode
+# and the panel shows its own colours. Seen and fixed on a KEY2 with the
+# Synaptics panel, vendor-los22.img of 4 Sep 2026. Why the calibration looks
+# wrong here is not known. Other Qualcomm vendors ship such files too (fajita,
+# surya, sunfish, bramble) and need nothing of the kind.
+#
+# The kernel keeps the colour settings: after changing this, restart the phone,
+# not only the container.
+vendor/etc/qdcm_calib_data_Synaptics_video_mode_dsi_panel.xml empty
+# The KEY2's other panel. NOT tested: no phone with a Livata panel was at hand.
+# Listed because the file has the same origin and goes through the same HAL;
+# the worst an unneeded entry does is leave that panel on its native colours.
+vendor/etc/qdcm_calib_data_Livata_video_mode_dsi_panel.xml empty

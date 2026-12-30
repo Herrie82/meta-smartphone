@@ -9,6 +9,10 @@
 # is concerned but does no work. Bind mounts also work on a read-only image,
 # unlike the init.rc patching hooks.
 #
+# "empty" is for a data file instead of a binary: an empty file is bound over
+# it, so whatever reads it finds nothing and falls back to its default. The
+# BlackBerry KEY2's display calibration is the first use, see its list.
+#
 # Which list to use is a property of the phone, not of the build. A device that
 # builds no rootfs of its own - sargo, surya, bluejay, panther all run the
 # generic halium-arm64 image - cannot have a machine layer install a single
@@ -23,6 +27,8 @@
 
 DIR=/var/lib/lxc/android/stubbed-services.d
 LIST=/var/lib/lxc/android/stubbed-services
+# The file bound over an "empty" entry. Under /run, as 35-prop-halium's file is.
+EMPTY=${STUB_EMPTY_FILE:-/run/lxc-android/empty}
 
 prop() {
     for f in "$LXC_ROOTFS_PATH/vendor/build.prop" /vendor/build.prop \
@@ -66,10 +72,20 @@ while read -r path mode; do
     fi
     case "$mode" in
         exit) stub=/var/lib/lxc/android/stubs/stub-exit ;;
+        empty)
+            # Nothing to hide in a file that is already empty, which is also
+            # what an earlier start of the container leaves here.
+            [ -f "$target" ] && [ -s "$target" ] || continue
+            stub=$EMPTY
+            mkdir -p "${EMPTY%/*}" && : > "$EMPTY"
+            ;;
         *)    stub=/var/lib/lxc/android/stubs/stub-sleep ;;
     esac
     if mount --bind "$stub" "$target"; then
-        echo "$(basename "$0"): stubbed $path"
+        case "$mode" in
+            empty) echo "$(basename "$0"): emptied $path" ;;
+            *)     echo "$(basename "$0"): stubbed $path" ;;
+        esac
     else
         echo "$(basename "$0"): failed to stub $path"
     fi
