@@ -34,7 +34,20 @@ tim-ecoder's 4.19 port of the BlackBerry/CAF sources used by LineageOS 23.2"
 # Rule this implies: when a port changes kernel MAJOR VERSION, re-derive the cmdline
 # against a reference running THAT version, not merely the same device. For athena
 # the right reference is the LineageOS 4.19 build, not the 4.4-era /e/OS image.
-ANDROID_BOOTIMG_CMDLINE = "androidboot.hardware=qcom user_debug=31 msm_rtb.filter=0x37 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 sched_enable_hmp=1 sched_enable_power_aware=1 service_locator.enable=1 androidboot.configfs=true androidboot.usbcontroller=a800000.dwc3 coherent_pool=1280K androidboot.serialconsole=0 androidboot.selinux=permissive printk.devkmsg=on console=tty0"
+#
+# androidboot.boot_devices is not in the LineageOS cmdline either. The vendor's
+# init.target.rc still goes by the older ro.boot.bootdevice, which gives the
+# container /dev/block/bootdevice/by-name and nothing more. Android's ueventd
+# makes the /dev/block/by-name links for the devices boot_devices names, and the
+# container had no /dev/block/by-name. Without it vendor.blackberry.macloader cannot open
+# /dev/block/by-name/traceability, the vendor's ueventd.rc rule that lets "system"
+# read that partition matches nothing, and a fresh install has no Bluetooth
+# address: the Bluetooth HAL aborts and bluebinder restarts for ever
+# (meta-webos-ports #878). The eMMC is /soc/sdhci@c0c4000 in the device tree
+# (c084000 is the SD card). sunfish and bullhead-halium set it the same way; on
+# newer phones the bootloader does (bluejay, q25, brax3), and all of those have
+# the links in the container. Not yet run on a KEY2.
+ANDROID_BOOTIMG_CMDLINE = "androidboot.hardware=qcom user_debug=31 msm_rtb.filter=0x37 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 sched_enable_hmp=1 sched_enable_power_aware=1 service_locator.enable=1 androidboot.configfs=true androidboot.usbcontroller=a800000.dwc3 androidboot.boot_devices=soc/c0c4000.sdhci coherent_pool=1280K androidboot.serialconsole=0 androidboot.selinux=permissive printk.devkmsg=on console=tty0"
 ANDROID_BOOTIMG_HEADER_VERSION = "0"
 ANDROID_BOOTIMG_PAGESIZE = "4096"
 # ANDROID_BOOTIMG_PAGESIZE above is only read by android_bootimg_v2() in
