@@ -108,6 +108,14 @@ DEPENDS += "${@'lz4-native' if d.getVar('GKI_RAMDISK_COMPRESSION') == 'lz4-legac
 AVB_SIGNING_KEY ??= ""
 GKI_BOOTIMG_AVB_PARTITION_SIZE ?= ""
 GKI_BOOTIMG_AVB_ROLLBACK_INDEX ?= "${@int(__import__('calendar').timegm(__import__('time').strptime(d.getVar('DATE'), '%Y%m%d')))}"
+# DATE must stay out of the task hash. It changes at UTC midnight, but the
+# parse cache is not invalidated by that, so a build after midnight compares
+# the cached basehash with the one the worker computes from today's DATE and
+# fails do_deploy with "basehash value changed ... The metadata is not
+# deterministic" - on every GKI machine, signing or not. The index is still
+# taken from DATE when the task runs, so an image that is rebuilt for a real
+# reason always gets the index of the day it was built.
+GKI_BOOTIMG_AVB_ROLLBACK_INDEX[vardepsexclude] = "DATE"
 GKI_BOOTIMG_AVB_SIGN = "${@'1' if d.getVar('AVB_SIGNING_KEY') and d.getVar('GKI_BOOTIMG_AVB_PARTITION_SIZE') else '0'}"
 DEPENDS += "${@'openssl-native' if d.getVar('GKI_BOOTIMG_AVB_SIGN') == '1' else ''}"
 # The key's path differs between checkouts and says nothing about the images;
