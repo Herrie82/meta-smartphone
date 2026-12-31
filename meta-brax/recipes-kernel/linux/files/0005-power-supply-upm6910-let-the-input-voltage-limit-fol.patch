@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Thu, 31 Dec 2026 09:43:50 +0100
+Subject: [PATCH] power: supply: upm6910: let the input voltage limit follow
+ the battery
+
+On a weak 5 V source the BraX3 drops off USB and stops charging over and
+over. The charger reports "adapter/usb removed" and, some 200 ms later,
+"adapter/usb inserted", while the Type-C port stays attached; every
+round resets the USB gadget, and the host logs "device descriptor
+read/64, error -71".
+
+Measured on a host port that gives 4.72 V with nothing drawn: with the
+500 mA input current limit of an SDP applied, VBUS falls to 4.58-4.60 V,
+and the battery is at 4.41-4.43 V of its 4.464 V. The input voltage
+limit is the 4.5 V the charger framework sets (REG06 = 0x96), which is
+below the point where the chip stops seeing a valid input next to a
+battery that full, so it never throttles the current. The input is
+dropped, the load goes with it, VBUS recovers, and it starts again.
+
+REG07 has a setting for this, VDPM_BAT_TRACK, which the driver defines
+and never writes: the limit becomes the higher of the REG06 value and
+VBAT plus 200, 250 or 300 mV. Set it to 250 mV when the chip is set up.
+With an empty battery the limit is still the 4.5 V of REG06.
+
+On the same port and cable, with the stock setting (REG07 = 0x4c): 9
+removals in the 45 s after plugging in, the first after 5 s. With 300 mV
+(0x4f): none in 5 min 45 s of charging, VBUS at 4.72-4.77 V and the
+VINDPM status bit of REG0A set, but the battery current swung between
+-160 and +111 mA. With 250 mV (0x4e), written by hand: none after two
+plug-ins, the battery took 37-187 mA at a VBUS of 4.72-4.75 V and went
+from 99 % to charge done in 75 s. 200 mV was not tried: the removals
+came with VBUS 160-180 mV above the battery.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor charger driver of the BraX3]
+---
+diff --git a/drivers/power/supply/upm6910_charger.c b/drivers/power/supply/upm6910_charger.c
+index 1ce98ce..b8af2c6 100755
+--- a/drivers/power/supply/upm6910_charger.c
++++ b/drivers/power/supply/upm6910_charger.c
+@@ -549,6 +549,24 @@ static int upm6910_force_dpdm(struct upm6910 *upm)
+ 				val);
+ }
+ 
++/*
++ * Let the input voltage limit follow the battery: the chip then regulates
++ * VBUS at the higher of the REG06 VINDPM setting and VBAT + the offset.
++ *
++ * The framework sets VINDPM to 4.5 V, and the battery charges to 4.464 V.
++ * On a weak 5 V source that leaves no room: drawing the input current limit
++ * pulls VBUS to within 200 mV of a nearly full battery, the chip stops seeing
++ * a valid input before the fixed limit ever throttles it, and reports the
++ * adapter as removed. The load is gone, VBUS recovers, the adapter is
++ * "inserted" again, and so on - every round is also a USB disconnect.
++ */
++static int upm6910_set_vdpm_bat_track(struct upm6910 *upm, u8 track)
++{
++	return upm6910_update_bits(upm, UPM6910_REG_07,
++				   REG07_VDPM_BAT_TRACK_MASK,
++				   track << REG07_VDPM_BAT_TRACK_SHIFT);
++}
++
+ /*
+ static int upm6910_enable_batfet(struct upm6910 *upm)
+ {
+@@ -1184,6 +1202,10 @@ static int upm6910_init_device(struct upm6910 *upm)
+ 	if (ret)
+ 		pr_err("Failed to set acovp threshold, ret = %d\n", ret);
+ 
++	ret = upm6910_set_vdpm_bat_track(upm, REG07_VDPM_BAT_TRACK_250MV);
++	if (ret)
++		pr_err("Failed to set vindpm battery tracking, ret = %d\n", ret);
++
+ 	ret = upm6910_set_int_mask(upm,
+ 				   REG0A_IINDPM_INT_MASK |
+ 				   REG0A_VINDPM_INT_MASK);

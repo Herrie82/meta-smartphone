@@ -41,6 +41,7 @@ SRC_URI = "\
     file://0002-Bluetooth-hci_vhci-do-not-let-the-core-suspend-a-vhc.patch \
     file://0003-drm-panel-ili9883-keep-the-chip-powered-for-the-touc.patch \
     file://0004-input-ilitek_v3-a-switch-for-the-wakeup-gesture-doub.patch \
+    file://0005-power-supply-upm6910-let-the-input-voltage-limit-fol.patch \
     git://git.os-source.co/Brax3_BaseOs/android_vendor_mediatek_kernel_modules.git;protocol=https;branch=baseos-1.0;name=vendormodules;destsuffix=vendor-kernel-modules \
     file://0001-mali-r38p1-find-the-context-s-task-without-a-pid-nam.patch;patchdir=${UNPACKDIR}/vendor-kernel-modules \
 "
@@ -205,15 +206,25 @@ do_install() {
         ${GKI_CLANG_BINDIR}/llvm-strip --strip-debug \
             ${D}${nonarch_base_libdir}/modules/$panel.ko
     done
+
+    # The charger driver (0005): with the stock one the phone drops off USB
+    # and stops charging in a loop on a weak 5 V source. It is in the stock
+    # vendor_boot ramdisk's modules.load as upm6910_charger.ko, so it goes the
+    # panel drivers' way, through the initramfs.
+    install -m 0644 ${B}/drivers/power/supply/upm6910_charger.ko \
+        ${D}${nonarch_base_libdir}/modules/upm6910_charger.ko
+    ${GKI_CLANG_BINDIR}/llvm-strip --strip-debug \
+        ${D}${nonarch_base_libdir}/modules/upm6910_charger.ko
 }
 
 # brax3.inc adds the override package to the rootfs, and ${PN}, which carries
-# the two panel drivers, to the initramfs.
+# the two panel drivers and the charger driver, to the initramfs.
 PACKAGES =+ "${PN}-vendor-dlkm-override"
 FILES:${PN}-vendor-dlkm-override = "${nonarch_base_libdir}/modules/vendor_dlkm-override"
 FILES:${PN} = "\
     ${nonarch_base_libdir}/modules/panel-huike-ili9883-vdo.ko \
     ${nonarch_base_libdir}/modules/panel-huashi-ili9883-vdo.ko \
+    ${nonarch_base_libdir}/modules/upm6910_charger.ko \
 "
 
 # We strip it ourselves, above; OE's strip and debug-split cannot.

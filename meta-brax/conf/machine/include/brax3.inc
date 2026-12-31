@@ -87,6 +87,8 @@ MACHINE_EXTRA_RRECOMMENDS += "linux-brax-brax3-vendor-dlkm-override"
 # They are loaded from the stock vendor_boot ramdisk, so ours have to be in the
 # initramfs to replace them; see the kernel recipe's do_install. About 67 KB of
 # init_boot's headroom below.
+# The charger driver, patched so the phone stays on a weak USB port, comes the
+# same way (about 99 KB before compression).
 ANDROID_EXTRA_INITRAMFS_IMAGE_INSTALL = "linux-brax-brax3"
 
 # Boot images: header v4, and an init_boot partition - an Android-13-launch
