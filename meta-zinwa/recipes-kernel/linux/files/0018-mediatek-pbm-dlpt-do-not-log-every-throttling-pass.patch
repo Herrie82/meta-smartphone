@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:56 +0100
+Subject: [PATCH] mediatek: pbm, dlpt: do not log every throttling pass
+
+Each pass of the dynamic loading throttling thread prints its result
+("[DLPT_final] N,N,N,N") and the power budget manager the conversion it
+was given ("[ma_to_mw] N(mV) * N(mA) = N(mW)"): 1865 lines each in 11.75 h
+of journal on the Zinwa Q25. Make both pr_debug.
+
+"dlpt_update_imix fail", printed on the same pass, is left alone: it
+reports that the gauge refused the value.
+
+mtk_pbm.ko and mtk_dynamic_loading_throttling.ko are loaded from the stock
+vendor_dlkm partition, so this only reaches the device if they are
+replaced. Compiled for arm64 with the device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/misc/mediatek/pbm/mtk_pbm.c                             | 2 +-
+ .../mediatek/power_throttling/mtk_dynamic_loading_throttling.c  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/misc/mediatek/pbm/mtk_pbm.c b/drivers/misc/mediatek/pbm/mtk_pbm.c
+index d45620cf085f..34905fdad7d4 100644
+--- a/drivers/misc/mediatek/pbm/mtk_pbm.c
++++ b/drivers/misc/mediatek/pbm/mtk_pbm.c
+@@ -109,7 +109,7 @@ static unsigned int ma_to_mw(unsigned int bat_cur)
+ 
+ 	bat_vol = prop.intval / 1000;
+ 	ret_val = (bat_vol * bat_cur) / 1000;
+-	pr_info("[%s] %d(mV) * %d(mA) = %d(mW)\n",
++	pr_debug("[%s] %d(mV) * %d(mA) = %d(mW)\n",
+ 		__func__, bat_vol, bat_cur, ret_val);
+ 
+ 	return ret_val;
+diff --git a/drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.c b/drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.c
+index ba74d08158f6..921125f741dc 100644
+--- a/drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.c
++++ b/drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.c
+@@ -455,7 +455,7 @@ static int dlpt_notify_handler(void *unused)
+ 			dlpt_update_imix(dlpt.imix);
+ 			exec_dlpt_callback(dlpt.imix);
+ 
+-			pr_info("[DLPT_final] %d,%d,%d,%d\n"
++			pr_debug("[DLPT_final] %d,%d,%d,%d\n"
+ 				, dlpt.imix, pre_ui_soc
+ 				, cur_ui_soc, IMAX_MAX_VALUE);
+ 		}

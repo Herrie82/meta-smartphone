@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:54 +0100
+Subject: [PATCH] scsi: sd: announce the cache sync for a system sleep only
+
+sd_suspend_common() logs "Synchronizing SCSI cache" at KERN_NOTICE before
+every SYNCHRONIZE CACHE, for a system sleep and for a runtime suspend alike.
+On the Zinwa Q25 runtime PM suspends the idle UFS LU sdc several times a
+minute: 7360 of these lines in 11.75 h of journal (1 Jan 2027), 111 in ten
+minutes with the screen on.
+
+Print it only for the system sleep, which is the caller that passes
+ignore_stop_errors. The sync itself and its error handling are unchanged.
+
+sd is built into the kernel image, so this needs no module to be replaced.
+Compiled for arm64 with the device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [quiets a 5.10 device kernel; not proposed to mainline]
+---
+ drivers/scsi/sd.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/scsi/sd.c b/drivers/scsi/sd.c
+index 58f66176bcb2..69a098a7be4b 100644
+--- a/drivers/scsi/sd.c
++++ b/drivers/scsi/sd.c
+@@ -3664,7 +3664,14 @@ static int sd_suspend_common(struct device *dev, bool ignore_stop_errors)
+ 		return 0;
+ 
+ 	if (sdkp->WCE && sdkp->media_present) {
+-		sd_printk(KERN_NOTICE, sdkp, "Synchronizing SCSI cache\n");
++		/*
++		 * Announce it for a system sleep only (the one caller that
++		 * ignores stop errors). Runtime PM suspends an idle UFS LU
++		 * several times a minute and each pass logged this line.
++		 */
++		if (ignore_stop_errors)
++			sd_printk(KERN_NOTICE, sdkp,
++				  "Synchronizing SCSI cache\n");
+ 		ret = sd_sync_cache(sdkp, &sshdr);
+ 
+ 		if (ret) {

@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:56 +0100
+Subject: [PATCH] power: supply: mtk charger: do not log every pass of the
+ algorithm poll
+
+While a charger is attached the charger thread asks every charging
+algorithm whether it can run, and each pass prints four lines whatever the
+answer: "chg_alg_set_current_limit" (pr_notice), "pd_authentication ++"
+and "pd_authentication pd type is not snk apdo" (pr_info) and
+"pe50_hal_is_pd_adapter_ready type:N" (pr_notice). On the Zinwa Q25 that
+is 8508 + 6381 + 6381 + 6381 lines in 11.75 h of journal. None of them
+goes through chr_err()/PE50_DBG(), so neither charger_log_level nor
+mtk_pep50's log_level parameter switches them off (tried on the device,
+no effect).
+
+Make the four pr_debug. The errors in the same functions are unchanged.
+
+mtk_charger_algorithm_class.ko, mtk_pd_adapter.ko and mtk_pep50.ko are
+loaded from the stock vendor_boot ramdisk, so this only reaches the device
+if they are replaced. Compiled for arm64 with the device's clang; not run
+on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/power/supply/mtk_charger_algorithm_class.c | 2 +-
+ drivers/power/supply/mtk_pd_adapter.c              | 4 ++--
+ drivers/power/supply/mtk_pe5_hal.c                 | 2 +-
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/power/supply/mtk_charger_algorithm_class.c b/drivers/power/supply/mtk_charger_algorithm_class.c
+index 31f834f3a6b1..b8337790811a 100644
+--- a/drivers/power/supply/mtk_charger_algorithm_class.c
++++ b/drivers/power/supply/mtk_charger_algorithm_class.c
+@@ -139,7 +139,7 @@ EXPORT_SYMBOL(chg_alg_notifier_call);
+ int chg_alg_set_current_limit(struct chg_alg_device *alg_dev,
+ 	struct chg_limit_setting *setting)
+ {
+-	pr_notice("%s\n", __func__);
++	pr_debug("%s\n", __func__);
+ 	if (alg_dev != NULL && alg_dev->ops != NULL &&
+ 	    alg_dev->ops->set_current_limit)
+ 		return alg_dev->ops->set_current_limit(alg_dev, setting);
+diff --git a/drivers/power/supply/mtk_pd_adapter.c b/drivers/power/supply/mtk_pd_adapter.c
+index 9ee3fbdefeb5..560b0ad32580 100644
+--- a/drivers/power/supply/mtk_pd_adapter.c
++++ b/drivers/power/supply/mtk_pd_adapter.c
+@@ -550,12 +550,12 @@ static int pd_authentication(struct adapter_device *dev,
+ 	u32 vta_meas, ita_meas, prog_mv;
+ 	int apdo_pps_cnt = ARRAY_SIZE(apdo_pps_tbl);
+ 
+-	pr_info("%s ++\n", __func__);
++	pr_debug("%s ++\n", __func__);
+ 	if (check_typec_attached_snk(info->tcpc) < 0)
+ 		return MTK_ADAPTER_ERROR;
+ 
+ 	if (info->pd_type != MTK_PD_CONNECT_PE_READY_SNK_APDO) {
+-		pr_info("%s pd type is not snk apdo\n", __func__);
++		pr_debug("%s pd type is not snk apdo\n", __func__);
+ 		return MTK_ADAPTER_ERROR;
+ 	}
+ 
+diff --git a/drivers/power/supply/mtk_pe5_hal.c b/drivers/power/supply/mtk_pe5_hal.c
+index c68e9e34855d..137b58bb52e3 100644
+--- a/drivers/power/supply/mtk_pe5_hal.c
++++ b/drivers/power/supply/mtk_pe5_hal.c
+@@ -503,7 +503,7 @@ int pe50_hal_is_pd_adapter_ready(struct chg_alg_device *alg)
+ 			continue;
+ 	}
+ 
+-	pr_notice("%s type:%d\n", __func__, type);
++	pr_debug("%s type:%d\n", __func__, type);
+ 
+ 	if (type == MTK_PD_CONNECT_PE_READY_SNK_APDO)
+ 		return ALG_READY;

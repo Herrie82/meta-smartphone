@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:55 +0100
+Subject: [PATCH] mediatek: aee: hangdet: log the kick state only when a kick
+ is missing
+
+Every watchdog kicker thread logs its kick bitmap on every pass
+("[wdk-c] cpu=N o_k=N lbit=...", "[wdk-k] ..." when all CPUs have kicked)
+and the wall-clock time after each complete round ("[thread:N] ... UTC;
+android time ..."). On the Zinwa Q25 that was 22869 lines and 2.6 MB of
+message text in 11.75 h of journal.
+
+Keep the kick state line when the pass found a missing kick (dump_timeout
+set, which is also when the dump that follows is printed) and make the
+orderly one and the time line pr_debug. What a hang prints is unchanged;
+the history of orderly kicks before a hang is no longer in the log.
+
+aee_hangdet.ko is loaded from the stock vendor_boot ramdisk, so this only
+reaches the device if that module is replaced. Compiled for arm64 with the
+device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/misc/mediatek/aee/hangdet/aee_hangdet.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/misc/mediatek/aee/hangdet/aee_hangdet.c b/drivers/misc/mediatek/aee/hangdet/aee_hangdet.c
+index 9cface6365b0..67d412dde476 100644
+--- a/drivers/misc/mediatek/aee/hangdet/aee_hangdet.c
++++ b/drivers/misc/mediatek/aee/hangdet/aee_hangdet.c
+@@ -307,7 +307,7 @@ static void kwdt_time_sync(void)
+ 	rtc_time64_to_tm(tv.tv_sec, &tm);
+ 	tv_android.tv_sec -= (uint64_t)sys_tz.tz_minuteswest * 60;
+ 	rtc_time64_to_tm(tv_android.tv_sec, &tm_android);
+-	pr_info("[thread:%d] %d-%02d-%02d %02d:%02d:%02d.%u UTC;"
++	pr_debug("[thread:%d] %d-%02d-%02d %02d:%02d:%02d.%u UTC;"
+ 		"android time %d-%02d-%02d %02d:%02d:%02d.%03d\n",
+ 		current->pid, tm.tm_year + 1900, tm.tm_mon + 1,
+ 		tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec,
+@@ -510,7 +510,14 @@ static void kwdt_process_kick(int local_bit, int cpu,
+ 
+ 	spin_unlock_bh(&lock);
+ 
+-	pr_info("%s", msg_buf);
++	/*
++	 * The kick state of every pass is only worth a line when a kick went
++	 * missing; an orderly pass is one line per CPU every kick interval.
++	 */
++	if (dump_timeout)
++		pr_info("%s", msg_buf);
++	else
++		pr_debug("%s", msg_buf);
+ 
+ 	if (dump_timeout) {
+ #if IS_ENABLED(CONFIG_MTK_TICK_BROADCAST_DEBUG)

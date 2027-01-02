@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:56 +0100
+Subject: [PATCH] mediatek: sensorhub: do not log every time sync
+
+timesync_comm_with_nolock() prints "timesync host boottime N" each time
+the host clock is sent to the sensor hub: 3872 lines in 11.75 h of journal
+on the Zinwa Q25. Make it pr_debug.
+
+sensorhub.ko is loaded from the stock vendor_dlkm partition, so this only
+reaches the device if that module is replaced. Compiled for arm64 with the
+device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/misc/mediatek/sensor/2.0/sensorhub/timesync.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/misc/mediatek/sensor/2.0/sensorhub/timesync.c b/drivers/misc/mediatek/sensor/2.0/sensorhub/timesync.c
+index 565dd924232e..d900190b5142 100644
+--- a/drivers/misc/mediatek/sensor/2.0/sensorhub/timesync.c
++++ b/drivers/misc/mediatek/sensor/2.0/sensorhub/timesync.c
+@@ -92,7 +92,7 @@ static int timesync_comm_with_nolock(void)
+ 	now_time = ktime_get_boottime_ns();
+ 	arch_counter = __arch_counter_get_cntvct();
+ 	local_irq_restore(flags);
+-	pr_info("host boottime %lld\n", now_time);
++	pr_debug("host boottime %lld\n", now_time);
+ 
+ 	time->host_timestamp = now_time;
+ 	time->host_archcounter = arch_counter;

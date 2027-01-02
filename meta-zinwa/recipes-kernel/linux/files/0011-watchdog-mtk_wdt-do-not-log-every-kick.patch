@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:55 +0100
+Subject: [PATCH] watchdog: mtk_wdt: do not log every kick
+
+mtk_wdt_ping() prints "[wdtk] kick watchdog" at pr_info each time the
+watchdog is reloaded: 2465 lines in 11.75 h of journal on the Zinwa Q25.
+Make it pr_debug.
+
+mtk_wdt.ko is loaded from the stock vendor_boot ramdisk, so this only
+reaches the device if that module is replaced. Compiled for arm64 with the
+device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/watchdog/mtk_wdt.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/watchdog/mtk_wdt.c b/drivers/watchdog/mtk_wdt.c
+index 7e6cd07f2bc7..23a1ea58c736 100644
+--- a/drivers/watchdog/mtk_wdt.c
++++ b/drivers/watchdog/mtk_wdt.c
+@@ -225,7 +225,7 @@ static int mtk_wdt_ping(struct watchdog_device *wdt_dev)
+ 	void __iomem *wdt_base = mtk_wdt->wdt_base;
+ 
+ 	iowrite32(WDT_RST_RELOAD, wdt_base + WDT_RST);
+-	pr_info("[wdtk] kick watchdog\n");
++	pr_debug("[wdtk] kick watchdog\n");
+ 
+ 	return 0;
+ }

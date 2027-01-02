@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:55 +0100
+Subject: [PATCH] scsi: ufs: ufstw: do not log every resume
+
+ufstw_resume() prints "ufstw resume start." at pr_info on every resume of
+the UFS host, runtime resumes included: 7207 lines in 11.75 h of journal on
+the Zinwa Q25. Make it pr_debug.
+
+The function is in ufs-mediatek-mod.ko, which the Q25 loads from the stock
+vendor_boot ramdisk, so this only reaches the device if that module is
+replaced. Compiled for arm64 with the device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/scsi/ufs/vendor/ufstw.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/scsi/ufs/vendor/ufstw.c b/drivers/scsi/ufs/vendor/ufstw.c
+index 2dd7f7b3628e..c43b041efde8 100644
+--- a/drivers/scsi/ufs/vendor/ufstw.c
++++ b/drivers/scsi/ufs/vendor/ufstw.c
+@@ -683,7 +683,7 @@ void ufstw_suspend(struct ufsf_feature *ufsf)
+ 
+ void ufstw_resume(struct ufsf_feature *ufsf, bool is_link_off)
+ {
+-	INFO_MSG("ufstw resume start.");
++	pr_debug("%s:%d info: ufstw resume start.\n", __func__, __LINE__);
+ 	ufstw_set_state(ufsf, TW_PRESENT);
+ 
+ 	if (is_link_off)

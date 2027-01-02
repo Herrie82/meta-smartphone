@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:55 +0100
+Subject: [PATCH] mediatek: monitor_hang: do not log every countdown pass
+
+The hang_detect thread prints its counter on every pass of its loop
+("[Hang_Detect] hang_detect thread counts down N:N, status N."): 1243
+lines in 11.75 h of journal on the Zinwa Q25. Make it pr_debug; the lines
+printed when the counter runs out are unchanged.
+
+monitor_hang.ko is loaded from the stock vendor_boot ramdisk, so this only
+reaches the device if that module is replaced. Compiled for arm64 with the
+device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/misc/mediatek/monitor_hang/hang_detect.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/misc/mediatek/monitor_hang/hang_detect.c b/drivers/misc/mediatek/monitor_hang/hang_detect.c
+index 0e87de93e40f..d8400b1308f8 100644
+--- a/drivers/misc/mediatek/monitor_hang/hang_detect.c
++++ b/drivers/misc/mediatek/monitor_hang/hang_detect.c
+@@ -1721,7 +1721,7 @@ static int hang_detect_thread(void *arg)
+ #endif
+ 
+ 	while (1) {
+-		pr_info("[Hang_Detect] hang_detect thread counts down %d:%d, status %d.\n",
++		pr_debug("[Hang_Detect] hang_detect thread counts down %d:%d, status %d.\n",
+ 			hang_detect_counter, hd_timeout, hd_detect_enabled);
+ #ifdef BOOT_UP_HANG
+ 		if (hd_detect_enabled)

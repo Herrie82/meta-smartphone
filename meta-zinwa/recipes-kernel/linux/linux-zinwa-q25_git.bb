@@ -51,6 +51,17 @@ SRC_URI = "\
     file://0005-Bluetooth-hci_vhci-do-not-let-the-core-suspend-a-vhc.patch \
     file://0006-wifi-cfg80211-add-Chen-Yu-Tsai-s-regulatory-database.patch \
     file://0007-Input-synaptics_dsx-wake-on-a-double-tap-of-the-dark.patch \
+    file://0008-scsi-sd-announce-the-cache-sync-for-a-system-sleep-o.patch \
+    file://0009-scsi-ufs-ufstw-do-not-log-every-resume.patch \
+    file://0010-mediatek-aee-hangdet-log-the-kick-state-only-when-a-.patch \
+    file://0011-watchdog-mtk_wdt-do-not-log-every-kick.patch \
+    file://0012-mediatek-monitor_hang-do-not-log-every-countdown-pas.patch \
+    file://0013-mediatek-eccci-move-the-10-s-traffic-monitor-lines-t.patch \
+    file://0014-iio-adc-mt635x-auxadc-do-not-log-every-battery-volta.patch \
+    file://0015-power-supply-mtk-charger-do-not-log-every-pass-of-th.patch \
+    file://0016-power-supply-mt6358-gauge-current-readings-while-dis.patch \
+    file://0017-mediatek-sensorhub-do-not-log-every-time-sync.patch \
+    file://0018-mediatek-pbm-dlpt-do-not-log-every-throttling-pass.patch \
     file://luneos.cfg;subdir=frag \
 "
 SRCREV_kernel = "2a873a3511ee0eeead1442e60145093192a4535d"
@@ -67,6 +78,15 @@ SRCREV_kernel = "2a873a3511ee0eeead1442e60145093192a4535d"
 # the Q25 still fetches LineageOS's tree directly. When a
 # shr-distribution/linux branch exists for this device - q25/5.10.198/lune, by
 # the MP01's naming - this becomes a commit there and this line goes away.
+
+# 0008-0018 take routine lines out of the kernel log (7 MB of kernel text in
+# 11.75 h of journal on a Q25, 2 Jan 2027; the table is in the commit that
+# added them). Only 0008 (sd, built into the Image) reaches the device as it
+# is. The other ten change drivers the phone loads as the vendor's own .ko
+# from vendor_boot and vendor_dlkm, so each is dead code until do_install
+# below ships the rebuilt module over the vendor's copy, as it does for
+# bbqX0kbd.ko - and that wants kmi-crc-check.py and a boot per module first.
+# None of them has run on a device: they are compile-tested only.
 SRCREV_FORMAT = "kernel"
 
 PV = "5.10.198+git"

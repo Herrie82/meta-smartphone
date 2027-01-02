@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:55 +0100
+Subject: [PATCH] mediatek: eccci: move the 10 s traffic monitor lines to the
+ repeat log
+
+Two traffic monitors run every 10 s and each prints one line whether or
+not there was traffic: the CCIF one its interrupt counters
+("[ccci1/cif]total cnt=...;rxq0 isr_cnt=...", about 400 bytes, through
+CCCI_NORMAL_LOG) and the DPMAIF one "g_dp_uid_mask_count = N" through
+CCCI_ERROR_LOG, which is an unconditional pr_notice. On the Zinwa Q25:
+3731 lines each, 1.5 MB and 0.25 MB of message text in 11.75 h of journal.
+
+Use CCCI_REPEAT_LOG for both, the macro the rest of the two monitors
+already uses: the lines still go to the driver's own dump buffer and reach
+printk only with ccci_debug_enable at CCCI_LOG_ALL_UART.
+
+/sys/kernel/ccci/mdsys1/debug cannot do this at runtime: it sets the
+ccci_debug_enable of ccci_md_all.ko, and ccci_ccif.ko has a variable of its
+own (tried on the device, no effect). Both modules are loaded from the
+stock vendor_dlkm partition, so this only reaches the device if they are
+replaced. Compiled for arm64 with the device's clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/misc/mediatek/eccci/hif/ccci_hif_ccif.c      | 2 +-
+ drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif_v1.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/misc/mediatek/eccci/hif/ccci_hif_ccif.c b/drivers/misc/mediatek/eccci/hif/ccci_hif_ccif.c
+index 3660d5e0c4f9..33af666d0467 100644
+--- a/drivers/misc/mediatek/eccci/hif/ccci_hif_ccif.c
++++ b/drivers/misc/mediatek/eccci/hif/ccci_hif_ccif.c
+@@ -878,7 +878,7 @@ static void md_ccif_traffic_work_func(struct work_struct *work)
+ 				break;
+ 			}
+ 		}
+-		CCCI_NORMAL_LOG(md_ctrl->md_id, TAG, "%s\n", string);
++		CCCI_REPEAT_LOG(md_ctrl->md_id, TAG, "%s\n", string);
+ 
+ 	}
+ err_exit1:
+diff --git a/drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif_v1.c b/drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif_v1.c
+index 6793c5b26f49..3fe234a7a1d8 100644
+--- a/drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif_v1.c
++++ b/drivers/misc/mediatek/eccci/hif/ccci_hif_dpmaif_v1.c
+@@ -641,7 +641,7 @@ static void dpmaif_traffic_monitor_func(struct timer_list *t)
+ 	unsigned long isr_rem_nsec;
+ 	int i, q_state = 0;
+ 
+-	CCCI_ERROR_LOG(-1, TAG,
++	CCCI_REPEAT_LOG(-1, TAG,
+ 		"[%s] g_dp_uid_mask_count = %u\n",
+ 		__func__, g_dp_uid_mask_count);
+ 

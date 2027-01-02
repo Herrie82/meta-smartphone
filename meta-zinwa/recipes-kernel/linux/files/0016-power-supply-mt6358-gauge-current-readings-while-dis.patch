@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Herman van Hazendonk <github.com@herrie.org>
+Date: Sat, 2 Jan 2027 06:51:56 +0100
+Subject: [PATCH] power: supply: mt6358-gauge: current readings while
+ discharging are not errors
+
+reg_to_current() prints "[reg_to_current], is_charging=0" through
+bm_err() for every current reading taken while the battery discharges:
+8507 lines in 11.75 h of journal on the Zinwa Q25. Use bm_debug(), as the
+line just above it does.
+
+Writing 2 to the gauge's FG_daemon_log_level hides it at runtime too, with
+every other bm_err() of the driver; this keeps the others. mt6358_battery.ko
+is loaded from the stock vendor_boot ramdisk, so this only reaches the
+device if that module is replaced. Compiled for arm64 with the device's
+clang; not run on a device.
+
+Signed-off-by: Herman van Hazendonk <github.com@herrie.org>
+Upstream-Status: Inappropriate [vendor driver, not in mainline]
+---
+ drivers/power/supply/mt6358-gauge.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/power/supply/mt6358-gauge.c b/drivers/power/supply/mt6358-gauge.c
+index f748a138b4c8..70446cd75264 100644
+--- a/drivers/power/supply/mt6358-gauge.c
++++ b/drivers/power/supply/mt6358-gauge.c
+@@ -481,7 +481,7 @@ static int reg_to_current(struct mtk_gauge *gauge, unsigned int regval)
+ 		retval, is_charging);
+ 
+ 	if (is_charging == false) {
+-		bm_err("[%s], is_charging=%d\n", __func__, is_charging);
++		bm_debug("[%s], is_charging=%d\n", __func__, is_charging);
+ 		return -retval;
+ 	}
+ 
