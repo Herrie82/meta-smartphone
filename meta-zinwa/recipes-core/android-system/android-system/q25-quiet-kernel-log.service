@@ -1,0 +1,17 @@
+[Unit]
+Description=Zinwa Q25: quiet the MediaTek low-power logger and fuel gauge in the kernel log
+ConditionPathExists=/proc/mtk_lpm/lpm/logger/interval
+# fuelgauged has to be running to take its half of the setting, and a restart
+# of it starts from the vendor's level again.
+After=mtk-fuelgauged.service
+PartOf=mtk-fuelgauged.service
+
+[Service]
+# simple, not oneshot: the script waits for fuelgauged, and nothing needs to
+# wait for the result.
+Type=simple
+RemainAfterExit=yes
+ExecStart=/usr/sbin/q25-quiet-kernel-log.sh
+
+[Install]
+WantedBy=multi-user.target
